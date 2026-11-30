@@ -17,7 +17,7 @@ def is_url(url, check=True):
         result = urllib.parse.urlparse(url)
         assert all([result.scheme, result.netloc])  # check if is url
         return (urllib.request.urlopen(url).getcode() == 200) if check else True  # check if exists online
-    except (AssertionError, ValueError, urllib.error.URLError):  # URLError covers HTTPError and offline/DNS failures
+    except (AssertionError, ValueError, urllib.error.URLError):  # malformed URL, HTTPError, offline/DNS failures
         return False
 
 
