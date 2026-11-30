@@ -72,11 +72,11 @@ dependencies = [
     "torch>=1.8.0",
     "torchvision>=0.9.0",
     "psutil", # system utilization
-    "ultralytics-thop>=2.2.3", # FLOPs computation https://github.com/ultralytics/thop
+    "ultralytics-thop>=2.2.5", # FLOPs computation https://github.com/ultralytics/thop
     "pandas>=1.1.4",
     "seaborn>=0.11.0", # plotting
     "packaging", # general utilities
-    "ultralytics>=8.4.201"
+    "ultralytics>=8.4.224"
 ]
 
 # Optional dependencies ------------------------------------------------------------------------------------------------
