@@ -13,9 +13,8 @@ ADD https://ultralytics.com/assets/Arial.ttf https://ultralytics.com/assets/Aria
 ENV DEBIAN_FRONTEND=noninteractive \
     PIP_BREAK_SYSTEM_PACKAGES=1 \
     UV_BREAK_SYSTEM_PACKAGES=1
-RUN apt update
-RUN TZ=Etc/UTC apt install -y tzdata
-RUN apt install --no-install-recommends -y gcc git zip curl htop libgl1 libglib2.0-0 libpython3-dev gnupg
+RUN apt-get update --error-on=any \
+    && TZ=Etc/UTC apt-get install --no-install-recommends -y tzdata gcc git zip curl htop libgl1 libglib2.0-0 libpython3-dev gnupg
 
 # Create working directory
 RUN rm -rf /usr/src/app && mkdir -p /usr/src/app
