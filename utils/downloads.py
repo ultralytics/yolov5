@@ -11,7 +11,7 @@ import torch
 
 
 def is_url(url, check=True):
-    """Determines if a string is a URL and optionally checks its existence online, returning a boolean."""
+    """Returns whether a string is a URL, optionally checking it exists online; urlparse ValueErrors propagate."""
     try:
         url = str(url)
         result = urllib.parse.urlparse(url)
