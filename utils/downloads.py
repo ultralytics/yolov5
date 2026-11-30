@@ -37,7 +37,7 @@ def curl_download(url, filename, *, silent: bool = False) -> bool:
         [
             "curl",
             "-#",
-            f"-{silent_option}L",
+            f"-{silent_option}fL",  # -f fails on HTTP errors instead of saving the error page as the file
             url,
             "--output",
             filename,
