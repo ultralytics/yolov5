@@ -20,5 +20,5 @@ from utils.general import url2file
     ],
 )
 def test_url2file(url, expected):
-    """url2file must return the path's filename, ignoring any '/' inside the query string."""
+    """Url2file must return the path's filename, ignoring any '/' inside the query string."""
     assert url2file(url) == expected
