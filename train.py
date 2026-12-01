@@ -167,7 +167,7 @@ def train(hyp, opt, device, callbacks):
     # Save run settings
     if not evolve:
         YAML.save(save_dir / "hyp.yaml", hyp)
-        YAML.save(save_dir / "opt.yaml", vars(opt).copy())  # copy, YAML.save converts Path values to str in place
+        YAML.save(save_dir / "opt.yaml", vars(opt))
 
     # Loggers
     data_dict = None
