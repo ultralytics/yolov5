@@ -33,7 +33,6 @@ except ImportError:
 import numpy as np
 import torch
 import torch.distributed as dist
-import yaml
 from torch import nn
 from torch.optim import lr_scheduler
 
@@ -56,6 +55,7 @@ from utils.downloads import attempt_download, is_url
 from utils.general import (
     LOGGER,
     TQDM,
+    YAML,
     check_amp,
     check_dataset,
     check_file,
@@ -77,7 +77,6 @@ from utils.general import (
     print_args,
     print_mutation,
     strip_optimizer,
-    yaml_save,
 )
 from utils.loggers import Loggers
 from utils.loggers.comet.comet_utils import check_comet_resume
@@ -161,15 +160,14 @@ def train(hyp, opt, device, callbacks):
 
     # Hyperparameters
     if isinstance(hyp, str):
-        with open(hyp, errors="ignore") as f:
-            hyp = yaml.safe_load(f)  # load hyps dict
+        hyp = YAML.load(hyp)  # load hyps dict
     LOGGER.info(colorstr("hyperparameters: ") + ", ".join(f"{k}={v}" for k, v in hyp.items()))
     opt.hyp = hyp.copy()  # for saving hyps to checkpoints
 
     # Save run settings
     if not evolve:
-        yaml_save(save_dir / "hyp.yaml", hyp)
-        yaml_save(save_dir / "opt.yaml", vars(opt))
+        YAML.save(save_dir / "hyp.yaml", hyp)
+        YAML.save(save_dir / "opt.yaml", vars(opt).copy())  # copy, YAML.save converts Path values to str in place
 
     # Loggers
     data_dict = None
@@ -626,11 +624,7 @@ def main(opt, callbacks=None):
         last = Path(check_file(opt.resume) if isinstance(opt.resume, str) else get_latest_run())
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
         opt_data = opt.data  # original dataset
-        if opt_yaml.is_file():
-            with open(opt_yaml, errors="ignore") as f:
-                d = yaml.safe_load(f)
-        else:
-            d = torch_load(last, map_location="cpu")["opt"]
+        d = YAML.load(opt_yaml) if opt_yaml.is_file() else torch_load(last, map_location="cpu")["opt"]
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
         if is_url(opt_data):
@@ -717,10 +711,9 @@ def main(opt, callbacks=None):
         tournament_size_min = 2
         tournament_size_max = 10
 
-        with open(opt.hyp, errors="ignore") as f:
-            hyp = yaml.safe_load(f)  # load hyps dict
-            if "anchors" not in hyp:  # anchors commented in hyp.yaml
-                hyp["anchors"] = 3
+        hyp = YAML.load(opt.hyp)  # load hyps dict
+        if "anchors" not in hyp:  # anchors commented in hyp.yaml
+            hyp["anchors"] = 3
         if opt.noautoanchor:
             del hyp["anchors"], meta["anchors"]
         opt.noval, opt.nosave, save_dir = True, True, Path(opt.save_dir)  # only val/save final epoch
@@ -758,20 +751,17 @@ def main(opt, callbacks=None):
         # If resuming evolution from a previous checkpoint
         if opt.resume_evolve is not None:
             assert os.path.isfile(ROOT / opt.resume_evolve), "evolve population path is wrong!"
-            with open(ROOT / opt.resume_evolve, errors="ignore") as f:
-                evolve_population = yaml.safe_load(f)
-                for value in evolve_population.values():
-                    value = np.array([value[k] for k in hyp_GA])
-                    initial_values.append(list(value))
+            for value in YAML.load(ROOT / opt.resume_evolve).values():
+                value = np.array([value[k] for k in hyp_GA])
+                initial_values.append(list(value))
 
         # If not resuming from a previous checkpoint, generate initial values from .yaml files in opt.evolve_population
         else:
             yaml_files = [f for f in os.listdir(opt.evolve_population) if f.endswith(".yaml")]
             for file_name in yaml_files:
-                with open(os.path.join(opt.evolve_population, file_name)) as yaml_file:
-                    value = yaml.safe_load(yaml_file)
-                    value = np.array([value[k] for k in hyp_GA])
-                    initial_values.append(list(value))
+                value = YAML.load(os.path.join(opt.evolve_population, file_name))
+                value = np.array([value[k] for k in hyp_GA])
+                initial_values.append(list(value))
 
         # Generate random values within the search space for the rest of the population
         if not initial_values:
@@ -791,8 +781,7 @@ def main(opt, callbacks=None):
                     little_dict = {list_keys[j]: float(population[i][j]) for j in range(len(population[i]))}
                     save_dict[f"gen{generation!s}number{i!s}"] = little_dict
 
-                with open(save_dir / "evolve_population.yaml", "w") as outfile:
-                    yaml.dump(save_dict, outfile, default_flow_style=False)
+                YAML.save(save_dir / "evolve_population.yaml", save_dict)
 
             # Adaptive elite size
             elite_size = min_elite_size + int((max_elite_size - min_elite_size) * (generation / opt.evolve))
