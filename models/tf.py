@@ -45,7 +45,7 @@ from models.common import (
 from models.experimental import attempt_load
 from models.yolo import Detect, Segment
 from utils.activations import SiLU
-from utils.general import LOGGER, make_divisible, print_args
+from utils.general import LOGGER, YAML, make_divisible, print_args
 
 
 class TFBN(keras.layers.Layer):
@@ -589,11 +589,8 @@ class TFModel:
         if isinstance(cfg, dict):
             self.yaml = cfg  # model dict
         else:  # is *.yaml
-            import yaml  # for torch hub
-
             self.yaml_file = Path(cfg).name
-            with open(cfg) as f:
-                self.yaml = yaml.load(f, Loader=yaml.FullLoader)  # model dict
+            self.yaml = YAML.load(cfg)  # model dict
 
         # Define model
         if nc and nc != self.yaml["nc"]:

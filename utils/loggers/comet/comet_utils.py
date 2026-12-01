@@ -9,7 +9,7 @@ try:
 except ImportError:
     comet_ml = None
 
-import yaml
+from ultralytics.utils import YAML
 
 logger = logging.getLogger(__name__)
 
@@ -79,19 +79,15 @@ def set_opt_parameters(opt, experiment):
         if asset["fileName"] == "opt.yaml":
             asset_id = asset["assetId"]
             asset_binary = experiment.get_asset(asset_id, return_type="binary", stream=False)
-            opt_dict = yaml.safe_load(asset_binary)
+            opt_dict = YAML(asset_binary.decode()).parse()
             for key, value in opt_dict.items():
                 setattr(opt, key, value)
             opt.resume = resume_string
 
     # Save hyperparameters to YAML file
     # Necessary to pass checks in training script
-    save_dir = f"{opt.project}/{experiment.name}"
-    os.makedirs(save_dir, exist_ok=True)
-
-    hyp_yaml_path = f"{save_dir}/hyp.yaml"
-    with open(hyp_yaml_path, "w") as f:
-        yaml.dump(opt.hyp, f)
+    hyp_yaml_path = f"{opt.project}/{experiment.name}/hyp.yaml"
+    YAML.save(hyp_yaml_path, opt.hyp)
     opt.hyp = hyp_yaml_path
 
 

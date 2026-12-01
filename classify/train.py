@@ -42,6 +42,7 @@ from utils.general import (
     DATASETS_DIR,
     LOGGER,
     TQDM,
+    YAML,
     WorkingDirectory,
     check_git_info,
     check_git_status,
@@ -51,7 +52,6 @@ from utils.general import (
     increment_path,
     init_seeds,
     print_args,
-    yaml_save,
 )
 from utils.loggers import GenericLogger
 from utils.plots import imshow_cls
@@ -95,7 +95,7 @@ def train(opt, device):
     last, best = wdir / "last.pt", wdir / "best.pt"
 
     # Save run settings
-    yaml_save(save_dir / "opt.yaml", vars(opt))
+    YAML.save(save_dir / "opt.yaml", vars(opt).copy())  # copy, YAML.save converts Path values to str in place
 
     # Logger
     logger = GenericLogger(opt=opt, console_logger=LOGGER) if RANK in {-1, 0} else None

@@ -26,7 +26,6 @@ import packaging
 import pandas as pd
 import torch
 import torchvision
-import yaml
 
 # Import 'ultralytics' package or install if missing
 try:
@@ -41,6 +40,7 @@ from ultralytics.data.converter import coco80_to_coco91_class  # noqa: F401
 from ultralytics.utils import (  # noqa: F401
     LOGGER,
     TQDM,
+    YAML,
     colorstr,
     get_default_args,
 )
@@ -315,7 +315,7 @@ def check_dataset(data, autodownload=True):
 
     # Read yaml (optional)
     if isinstance(data, (str, Path)):
-        data = yaml_load(data)  # dictionary
+        data = YAML.load(data)  # dictionary
 
     # Checks
     for k in "train", "val", "names":
@@ -358,7 +358,8 @@ def check_dataset(data, autodownload=True):
             else:  # python script
                 r = exec(s, {"yaml": data})  # noqa: S102  # return None
             dt = f"({round(time.time() - t, 1)}s)"
-            s = f"success ✅ {dt}, saved to {colorstr('bold', DATASETS_DIR)}" if r in (0, None) else f"failure {dt} ❌"
+            ok = r in (0, None) and all(x.exists() for x in val)  # a download can return without extracting the dataset
+            s = f"success ✅ {dt}, saved to {colorstr('bold', DATASETS_DIR)}" if ok else f"failure {dt} ❌"
             LOGGER.info(f"Dataset download {s}")
     check_font("Arial.ttf" if is_ascii(data["names"]) else "Arial.Unicode.ttf")  # download fonts
     return data  # dictionary
@@ -390,22 +391,6 @@ def check_amp(model):
         help_url = "https://github.com/ultralytics/yolov5/issues/7908"
         LOGGER.warning(f"{prefix}checks failed, disabling Automatic Mixed Precision. See {help_url}")
         return False
-
-
-def yaml_load(file="data.yaml"):
-    """Safely loads and returns the contents of a YAML file specified by `file` argument."""
-    with open(file, errors="ignore", encoding="utf-8") as f:
-        return yaml.safe_load(f)
-
-
-def yaml_save(file="data.yaml", data=None):
-    """Safely saves `data` to a YAML file specified by `file`, converting `Path` objects to strings; `data` is a
-    dictionary.
-    """
-    if data is None:
-        data = {}
-    with open(file, "w") as f:
-        yaml.safe_dump({k: str(v) if isinstance(v, Path) else v for k, v in data.items()}, f, sort_keys=False)
 
 
 def url2file(url):
@@ -730,23 +715,23 @@ def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve
         f.write(s + ("%20.5g," * n % vals).rstrip(",") + "\n")
 
     # Save yaml
-    with open(evolve_yaml, "w") as f:
-        data = pd.read_csv(evolve_csv, skipinitialspace=True)
-        data = data.rename(columns=lambda x: x.strip())  # strip keys
-        i = np.argmax(fitness(data.values[:, :4]))
-        generations = len(data)
-        f.write(
-            "# YOLOv5 Hyperparameter Evolution Results\n"
-            + f"# Best generation: {i}\n"
-            + f"# Last generation: {generations - 1}\n"
-            + "# "
-            + ", ".join(f"{x.strip():>20s}" for x in keys[:7])
-            + "\n"
-            + "# "
-            + ", ".join(f"{x:>20.5g}" for x in data.values[i, :7])
-            + "\n\n"
-        )
-        yaml.safe_dump(data.loc[i][7:].to_dict(), f, sort_keys=False)
+    data = pd.read_csv(evolve_csv, skipinitialspace=True)
+    data = data.rename(columns=lambda x: x.strip())  # strip keys
+    i = np.argmax(fitness(data.values[:, :4]))
+    generations = len(data)
+    YAML.save(
+        evolve_yaml,
+        data.loc[i][7:].to_dict(),
+        header="# YOLOv5 Hyperparameter Evolution Results\n"
+        + f"# Best generation: {i}\n"
+        + f"# Last generation: {generations - 1}\n"
+        + "# "
+        + ", ".join(f"{x.strip():>20s}" for x in keys[:7])
+        + "\n"
+        + "# "
+        + ", ".join(f"{x:>20.5g}" for x in data.values[i, :7])
+        + "\n\n",
+    )
 
     # Print to screen
     LOGGER.info(
