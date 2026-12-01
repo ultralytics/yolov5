@@ -29,7 +29,7 @@ import torch
 import torchvision.transforms as T
 
 from utils.dataloaders import img2label_paths
-from utils.general import check_dataset, scale_boxes, xywh2xyxy, yaml_load
+from utils.general import YAML, check_dataset, scale_boxes, xywh2xyxy
 from utils.metrics import box_iou
 
 COMET_PREFIX = "comet://"
@@ -243,7 +243,7 @@ class CometLogger:
 
     def check_dataset(self, data_file):
         """Validates the dataset configuration by loading the YAML file specified in `data_file`."""
-        data_config = yaml_load(data_file)
+        data_config = YAML.load(data_file)
 
         path = data_config.get("path")
         if path and path.startswith(COMET_PREFIX):

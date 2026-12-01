@@ -51,7 +51,7 @@ from models.common import (
 )
 from models.experimental import MixConv2d
 from utils.autoanchor import check_anchor_order
-from utils.general import LOGGER, check_version, check_yaml, colorstr, make_divisible, print_args
+from utils.general import LOGGER, YAML, check_version, check_yaml, colorstr, make_divisible, print_args
 from utils.torch_utils import (
     fuse_conv_and_bn,
     initialize_weights,
@@ -221,11 +221,8 @@ class DetectionModel(BaseModel):
         if isinstance(cfg, dict):
             self.yaml = cfg  # model dict
         else:  # is *.yaml
-            import yaml  # for torch hub
-
             self.yaml_file = Path(cfg).name
-            with open(cfg, encoding="ascii", errors="ignore") as f:
-                self.yaml = yaml.safe_load(f)  # model dict
+            self.yaml = YAML.load(cfg)  # model dict
 
         # Define model
         ch = self.yaml["ch"] = self.yaml.get("ch", ch)  # input channels

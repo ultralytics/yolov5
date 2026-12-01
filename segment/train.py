@@ -29,7 +29,6 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.distributed as dist
-import yaml
 from torch import nn
 from torch.optim import lr_scheduler
 
@@ -50,6 +49,7 @@ from utils.downloads import attempt_download, is_url
 from utils.general import (
     LOGGER,
     TQDM,
+    YAML,
     check_amp,
     check_dataset,
     check_file,
@@ -70,7 +70,6 @@ from utils.general import (
     print_args,
     print_mutation,
     strip_optimizer,
-    yaml_save,
 )
 from utils.loggers import GenericLogger
 from utils.plots import plot_evolve, plot_labels
@@ -141,15 +140,14 @@ def train(hyp, opt, device):
 
     # Hyperparameters
     if isinstance(hyp, str):
-        with open(hyp, errors="ignore") as f:
-            hyp = yaml.safe_load(f)  # load hyps dict
+        hyp = YAML.load(hyp)  # load hyps dict
     LOGGER.info(colorstr("hyperparameters: ") + ", ".join(f"{k}={v}" for k, v in hyp.items()))
     opt.hyp = hyp.copy()  # for saving hyps to checkpoints
 
     # Save run settings
     if not evolve:
-        yaml_save(save_dir / "hyp.yaml", hyp)
-        yaml_save(save_dir / "opt.yaml", vars(opt))
+        YAML.save(save_dir / "hyp.yaml", hyp)
+        YAML.save(save_dir / "opt.yaml", vars(opt))
 
     # Loggers
     data_dict = None
@@ -586,11 +584,7 @@ def main(opt):
         last = Path(check_file(opt.resume) if isinstance(opt.resume, str) else get_latest_run())
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
         opt_data = opt.data  # original dataset
-        if opt_yaml.is_file():
-            with open(opt_yaml, errors="ignore") as f:
-                d = yaml.safe_load(f)
-        else:
-            d = torch_load(last, map_location="cpu")["opt"]
+        d = YAML.load(opt_yaml) if opt_yaml.is_file() else torch_load(last, map_location="cpu")["opt"]
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
         if is_url(opt_data):
@@ -666,10 +660,9 @@ def main(opt):
             "copy_paste": (1, 0.0, 1.0),
         }  # segment copy-paste (probability)
 
-        with open(opt.hyp, errors="ignore") as f:
-            hyp = yaml.safe_load(f)  # load hyps dict
-            if "anchors" not in hyp:  # anchors commented in hyp.yaml
-                hyp["anchors"] = 3
+        hyp = YAML.load(opt.hyp)  # load hyps dict
+        if "anchors" not in hyp:  # anchors commented in hyp.yaml
+            hyp["anchors"] = 3
         if opt.noautoanchor:
             del hyp["anchors"], meta["anchors"]
         opt.noval, opt.nosave, save_dir = True, True, Path(opt.save_dir)  # only val/save final epoch
