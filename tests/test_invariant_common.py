@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from models.common import DetectMultiBackend, _request_ssrf_url, _validate_ssrf_url
+from utils.dataloaders import ClassificationDataset, LoadImagesAndLabels
 from utils.segment.general import scale_image
 
 BLOCKED_URLS = [
@@ -78,6 +79,37 @@ def test_scale_image_many_masks():
 
     assert resized.shape == (8, 10, 513)
     np.testing.assert_allclose(resized, expected)
+
+
+@pytest.mark.parametrize("task", ["detection", "classification"])
+def test_disk_cache_preserves_images_with_same_stem(tmp_path, task):
+    """Different image extensions must retain their own pixels and geometry across disk-cache reuse."""
+    images = tmp_path / "images" / "class_a"
+    images.mkdir(parents=True)
+    for extension, shape, value in (("bmp", (16, 32), 0), ("png", (32, 16), 255)):
+        assert cv2.imwrite(str(images / f"frame.{extension}"), np.full((*shape, 3), value, dtype=np.uint8))
+
+    if task == "detection":
+        labels = tmp_path / "labels" / "class_a"
+        labels.mkdir(parents=True)
+        (labels / "frame.txt").write_text("0 0.5 0.5 0.5 0.5\n")
+        uncached = LoadImagesAndLabels(images, img_size=32, batch_size=2)
+        expected = [uncached.load_image(i)[0] for i in range(len(uncached))]
+        cached = LoadImagesAndLabels(images, img_size=32, batch_size=2, cache_images="disk")
+        actual = [cached.load_image(i)[0] for i in range(len(cached))]
+        reopened = LoadImagesAndLabels(images, img_size=32, batch_size=2, cache_images="disk")
+        reused = [reopened.load_image(i)[0] for i in range(len(reopened))]
+    else:
+        uncached = ClassificationDataset(images.parent, augment=False, imgsz=32)
+        expected = [uncached[i][0].numpy() for i in range(len(uncached))]
+        cached = ClassificationDataset(images.parent, augment=False, imgsz=32, cache="disk")
+        actual = [cached[i][0].numpy() for i in range(len(cached))]
+        reopened = ClassificationDataset(images.parent, augment=False, imgsz=32, cache="disk")
+        reused = [reopened[i][0].numpy() for i in range(len(reopened))]
+
+    for source, fresh, existing in zip(expected, actual, reused):
+        np.testing.assert_array_equal(fresh, source)
+        np.testing.assert_array_equal(existing, source)
 
 
 def test_tensorrt_deserialize_failure_reports_environment(monkeypatch, tmp_path):
