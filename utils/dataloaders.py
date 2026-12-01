@@ -615,7 +615,7 @@ class LoadImagesAndLabels(Dataset):
         if cache_images == "ram" and not self.check_cache_ram(prefix=prefix):
             cache_images = False
         self.ims = [None] * n
-        self.npy_files = [Path(f"{f}.npy") for f in self.im_files]
+        self.npy_files = [Path(f"{f}.npy-cache") for f in self.im_files]
         if cache_images:
             b, gb = 0, 1 << 30  # bytes of cached images, bytes per gigabytes
             self.im_hw0, self.im_hw = [None] * n, [None] * n
@@ -790,10 +790,11 @@ class LoadImagesAndLabels(Dataset):
         return self.ims[i], self.im_hw0[i], self.im_hw[i]  # im, hw_original, hw_resized
 
     def cache_images_to_disk(self, i):
-        """Saves an image to disk as an *.npy file for quicker loading, identified by index `i`."""
+        """Saves an image to disk as a NumPy cache file for quicker loading, identified by index `i`."""
         f = self.npy_files[i]
         if not f.exists():
-            np.save(f.as_posix(), cv2.imread(self.im_files[i]))
+            with f.open("wb") as file:
+                np.save(file, cv2.imread(self.im_files[i]))
 
     def load_mosaic(self, index):
         """Loads a 4-image mosaic for YOLOv5, combining 1 selected and 3 random images, with labels and segments."""
@@ -965,7 +966,7 @@ class ClassificationDataset(torchvision.datasets.ImageFolder):
         self.album_transforms = classify_albumentations(augment, imgsz) if augment else None
         self.cache_ram = cache is True or cache == "ram"
         self.cache_disk = cache == "disk"
-        self.samples = [[*list(x), Path(f"{x[0]}.npy"), None] for x in self.samples]  # file, index, npy, im
+        self.samples = [[*list(x), Path(f"{x[0]}.npy-cache"), None] for x in self.samples]  # file, index, npy, im
 
     def __getitem__(self, i):
         """Fetches and transforms an image sample by index, supporting RAM/disk caching and Augmentations."""
@@ -974,7 +975,8 @@ class ClassificationDataset(torchvision.datasets.ImageFolder):
             im = self.samples[i][3] = cv2.imread(f)
         elif self.cache_disk:
             if not fn.exists():  # load npy
-                np.save(fn.as_posix(), cv2.imread(f))
+                with fn.open("wb") as file:
+                    np.save(file, cv2.imread(f))
             im = np.load(fn)
         else:  # read image
             im = cv2.imread(f)  # BGR

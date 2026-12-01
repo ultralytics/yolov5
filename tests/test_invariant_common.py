@@ -82,11 +82,12 @@ def test_scale_image_many_masks():
 
 
 @pytest.mark.parametrize("task", ["detection", "classification"])
-def test_disk_cache_preserves_images_with_same_stem(tmp_path, task):
+@pytest.mark.parametrize("legacy_cache", [False, True])
+def test_disk_cache_preserves_images_with_same_stem(tmp_path, task, legacy_cache):
     """Different image extensions must retain their own pixels and geometry across disk-cache reuse."""
     images = tmp_path / "images" / "class_a"
     images.mkdir(parents=True)
-    for extension, shape, value in (("bmp", (16, 32), 0), ("png", (32, 16), 255)):
+    for extension, shape, value in (("bmp", (16, 32), 0), ("png", (32, 16), 255), ("bmp.png", (24, 32), 127)):
         assert cv2.imwrite(str(images / f"frame.{extension}"), np.full((*shape, 3), value, dtype=np.uint8))
 
     if task == "detection":
@@ -95,13 +96,20 @@ def test_disk_cache_preserves_images_with_same_stem(tmp_path, task):
         (labels / "frame.txt").write_text("0 0.5 0.5 0.5 0.5\n")
         uncached = LoadImagesAndLabels(images, img_size=32, batch_size=2)
         expected = [uncached.load_image(i)[0] for i in range(len(uncached))]
+    else:
+        uncached = ClassificationDataset(images.parent, augment=False, imgsz=32)
+        expected = [uncached[i][0].numpy() for i in range(len(uncached))]
+
+    if legacy_cache:
+        for image in sorted(images.iterdir()):
+            np.save(image.with_suffix(".npy"), cv2.imread(str(image)))
+
+    if task == "detection":
         cached = LoadImagesAndLabels(images, img_size=32, batch_size=2, cache_images="disk")
         actual = [cached.load_image(i)[0] for i in range(len(cached))]
         reopened = LoadImagesAndLabels(images, img_size=32, batch_size=2, cache_images="disk")
         reused = [reopened.load_image(i)[0] for i in range(len(reopened))]
     else:
-        uncached = ClassificationDataset(images.parent, augment=False, imgsz=32)
-        expected = [uncached[i][0].numpy() for i in range(len(uncached))]
         cached = ClassificationDataset(images.parent, augment=False, imgsz=32, cache="disk")
         actual = [cached[i][0].numpy() for i in range(len(cached))]
         reopened = ClassificationDataset(images.parent, augment=False, imgsz=32, cache="disk")
