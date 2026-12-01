@@ -80,7 +80,7 @@ def safe_download(file, url, url2=None, min_bytes=1e0, error_msg=""):
 
 def attempt_download(file, repo="ultralytics/yolov5", release="v7.0"):
     """Download a file from GitHub release assets or via direct URL if not found locally."""
-    from utils.general import LOGGER
+    from utils.general import LOGGER, url2file
 
     def github_assets(repository, version="latest"):
         """Fetches GitHub repository release tag and asset names using the GitHub API."""
@@ -95,7 +95,7 @@ def attempt_download(file, repo="ultralytics/yolov5", release="v7.0"):
         name = Path(urllib.parse.unquote(str(file))).name  # decode '%2F' to '/' etc.
         if str(file).startswith(("http:/", "https:/")):  # download
             url = str(file).replace(":/", "://")  # Pathlib turns :// -> :/
-            file = name.split("?")[0]  # parse authentication https://url.com/file.txt?auth...
+            file = url2file(url)  # parse authentication https://url.com/file.txt?auth...
             if Path(file).is_file():
                 LOGGER.info(f"Found {url} locally at {file}")  # file already exists
             else:
