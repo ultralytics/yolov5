@@ -13,7 +13,6 @@ import re
 import subprocess
 import sys
 import time
-import urllib
 from copy import deepcopy
 from pathlib import Path
 from subprocess import check_output
@@ -43,6 +42,7 @@ from ultralytics.utils import (  # noqa: F401
     YAML,
     colorstr,
     get_default_args,
+    url2file,
 )
 from ultralytics.utils.checks import check_font, is_ascii
 from ultralytics.utils.checks import check_requirements as check_requirements_ultralytics
@@ -282,7 +282,7 @@ def check_file(file, suffix=""):
         return file
     elif file.startswith(("http:/", "https:/")):  # download
         url = file  # warning: Pathlib turns :// -> :/
-        file = Path(urllib.parse.unquote(file).split("?")[0]).name  # '%2F' to '/', split https://url.com/file.txt?auth
+        file = url2file(file)  # '%2F' to '/', split https://url.com/file.txt?auth
         if os.path.isfile(file):
             LOGGER.info(f"Found {url} locally at {file}")  # file already exists
         else:
@@ -391,15 +391,6 @@ def check_amp(model):
         help_url = "https://github.com/ultralytics/yolov5/issues/7908"
         LOGGER.warning(f"{prefix}checks failed, disabling Automatic Mixed Precision. See {help_url}")
         return False
-
-
-def url2file(url):
-    """Converts a URL string to a valid filename by stripping protocol, domain, and any query parameters.
-
-    Example https://url.com/file.txt?auth -> file.txt
-    """
-    url = str(Path(url)).replace(":/", "://")  # Pathlib turns :// -> :/
-    return Path(urllib.parse.unquote(url.split("?")[0])).name  # '%2F' to '/', split https://url.com/file.txt?auth
 
 
 def download(url, dir=".", unzip=True, delete=True, curl=False, threads=1, retry=3):
