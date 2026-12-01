@@ -358,7 +358,8 @@ def check_dataset(data, autodownload=True):
             else:  # python script
                 r = exec(s, {"yaml": data})  # noqa: S102  # return None
             dt = f"({round(time.time() - t, 1)}s)"
-            s = f"success ✅ {dt}, saved to {colorstr('bold', DATASETS_DIR)}" if r in (0, None) else f"failure {dt} ❌"
+            ok = r in (0, None) and all(x.exists() for x in val)  # a download can return without extracting the dataset
+            s = f"success ✅ {dt}, saved to {colorstr('bold', DATASETS_DIR)}" if ok else f"failure {dt} ❌"
             LOGGER.info(f"Dataset download {s}")
     check_font("Arial.ttf" if is_ascii(data["names"]) else "Arial.Unicode.ttf")  # download fonts
     return data  # dictionary
