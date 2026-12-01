@@ -69,7 +69,7 @@ def exif_size(img):
     s = img.size  # (width, height)
     with contextlib.suppress(Exception):
         rotation = dict(img._getexif().items())[orientation]
-        if rotation in [6, 8]:  # rotation 270 or 90
+        if rotation in [5, 6, 7, 8]:  # transposed, rotation 270, transversed or rotation 90
             s = (s[1], s[0])
     return s
 
