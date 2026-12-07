@@ -195,7 +195,9 @@ def test(
             w = (
                 weights
                 if f == "-"
-                else export.run(weights=weights, imgsz=[imgsz], include=[f], device=device, half=half)[-1]
+                else export.run(
+                    weights=weights, imgsz=[imgsz], include=[f], batch_size=batch_size, device=device, half=half
+                )[-1]
             )  # weights
             assert suffix in str(w), "export failed"
             y.append([name, True])
