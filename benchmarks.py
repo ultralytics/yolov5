@@ -98,12 +98,13 @@ def run(
     model_type = type(attempt_load(weights, fuse=False))  # DetectionModel, SegmentationModel, etc.
     for i, (name, f, suffix, cpu, gpu) in export.export_formats().iterrows():  # index, (name, file, suffix, CPU, GPU)
         try:
-            assert i not in (9, 10), "inference not supported"  # Edge TPU and TF.js are unsupported
-            assert i != 5 or platform.system() == "Darwin", "inference only supported on macOS>=10.13"  # CoreML
-            if "cpu" in device.type:
-                assert cpu, "inference not supported on CPU"
-            if "cuda" in device.type:
-                assert gpu, "inference not supported on GPU"
+            if not test:  # inference checks
+                assert i not in (9, 10), "inference not supported"  # Edge TPU and TF.js are unsupported
+                assert i != 5 or platform.system() == "Darwin", "inference only supported on macOS>=10.13"  # CoreML
+                if "cpu" in device.type:
+                    assert cpu, "inference not supported on CPU"
+                if "cuda" in device.type:
+                    assert gpu, "inference not supported on GPU"
 
             # Export
             if f == "-":
@@ -113,6 +114,9 @@ def run(
                     weights=weights, imgsz=[imgsz], include=[f], batch_size=batch_size, device=device, half=half
                 )[-1]  # all others
             assert suffix in str(w), "export failed"
+            if test:  # export only
+                y.append([name, round(file_size(w), 1), None, None])
+                continue
 
             # Validate
             if model_type == SegmentationModel:
@@ -140,73 +144,6 @@ def run(
         metrics = py["mAP50-95"].array  # values to compare to floor
         floor = float(hard_fail)  # minimum metric floor to pass, i.e. = 0.29 mAP for YOLOv5n
         assert all(x > floor for x in metrics if pd.notna(x)), f"HARD FAIL: mAP50-95 < floor {floor}"
-    return py
-
-
-def test(
-    weights=ROOT / "yolov5s.pt",  # weights path
-    imgsz=640,  # inference size (pixels)
-    batch_size=1,  # batch size
-    data=ROOT / "data/coco128.yaml",  # dataset.yaml path
-    device="",  # cuda device, i.e. 0 or 0,1,2,3 or cpu
-    half=False,  # use FP16 half-precision inference
-    test=False,  # test exports only
-    pt_only=False,  # test PyTorch only
-    hard_fail=False,  # throw error on benchmark failure
-):
-    """Run YOLOv5 export tests for all supported formats and log the results, including export statuses.
-
-    Args:
-        weights (Path | str): Path to the model weights file (.pt format). Default is 'ROOT / "yolov5s.pt"'.
-        imgsz (int): Inference image size (in pixels). Default is 640.
-        batch_size (int): Batch size for testing. Default is 1.
-        data (Path | str): Path to the dataset configuration file (.yaml format). Default is 'ROOT /
-            "data/coco128.yaml"'.
-        device (str): Device for running the tests, can be 'cpu' or a specific CUDA device ('0', '0,1,2,3', etc.).
-            Default is an empty string.
-        half (bool): Use FP16 half-precision for inference if True. Default is False.
-        test (bool): Test export formats only without running inference. Default is False.
-        pt_only (bool): Test only the PyTorch model if True. Default is False.
-        hard_fail (bool): Raise error on export or test failure if True. Default is False.
-
-    Returns:
-        pd.DataFrame: DataFrame containing the results of the export tests, including format names and export statuses.
-
-    Examples:
-        ```python
-        $ python benchmarks.py --weights yolov5s.pt --img 640
-        ```
-
-        Install required packages:
-            $ pip install -r requirements.txt coremltools onnx onnxslim onnxruntime openvino tensorflow-cpu  # CPU support
-            $ pip install -r requirements.txt coremltools onnx onnxslim onnxruntime-gpu openvino tensorflow   # GPU support
-            $ pip install -U tensorrt  # TensorRT
-        Run export tests:
-            $ python benchmarks.py --weights yolov5s.pt --img 640
-
-    Notes:
-        Supported export formats and models include PyTorch, TorchScript, ONNX, OpenVINO, TensorRT, CoreML, TensorFlow
-        SavedModel, TensorFlow GraphDef, TensorFlow Lite, and TensorFlow Edge TPU. Edge TPU and TF.js are unsupported.
-    """
-    y, t = [], time.time()
-    device = select_device(device)
-    for i, (name, f, suffix, cpu, gpu) in export.export_formats().iterrows():  # index, (name, file, suffix, CPU, GPU)
-        try:
-            w = (
-                weights
-                if f == "-"
-                else export.run(weights=weights, imgsz=[imgsz], include=[f], device=device, half=half)[-1]
-            )  # weights
-            assert suffix in str(w), "export failed"
-            y.append([name, True])
-        except Exception:
-            y.append([name, False])  # mAP, t_inference
-
-    # Print results
-    LOGGER.info("\n")
-    py = pd.DataFrame(y, columns=["Format", "Export"])
-    LOGGER.info(f"\nExports complete ({time.time() - t:.2f}s)")
-    LOGGER.info(str(py))
     return py
 
 
@@ -276,7 +213,7 @@ def main(opt):
         $ python benchmarks.py --weights yolov5s.pt --img 640
         ```
     """
-    test(**vars(opt)) if opt.test else run(**vars(opt))
+    run(**vars(opt))
 
 
 if __name__ == "__main__":
