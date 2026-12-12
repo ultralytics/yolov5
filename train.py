@@ -78,7 +78,7 @@ from utils.general import (
     print_mutation,
     strip_optimizer,
 )
-from utils.loggers import Loggers
+from utils.loggers import Loggers, PlatformLogger
 from utils.loggers.comet.comet_utils import check_comet_resume
 from utils.loss import ComputeLoss
 from utils.metrics import fitness
@@ -102,7 +102,16 @@ WORLD_SIZE = int(os.getenv("WORLD_SIZE", "1"))
 GIT_INFO = check_git_info()
 
 
-def train(hyp, opt, device, callbacks):
+def _broadcast_stop(stop):
+    """Share the primary rank's decision before any worker starts another epoch."""
+    if RANK != -1:
+        decision = [stop]
+        dist.broadcast_object_list(decision, 0)
+        return decision[0]
+    return stop
+
+
+def train(hyp, opt, device, callbacks, *, log_platform=False):
     """Train a YOLOv5 model on a custom dataset using specified hyperparameters, options, and device, managing datasets,
     model architecture, loss computation, and optimizer steps.
 
@@ -111,9 +120,10 @@ def train(hyp, opt, device, callbacks):
         opt (argparse.Namespace): Parsed command-line arguments containing training options.
         device (torch.device): Device on which training occurs, e.g., 'cuda' or 'cpu'.
         callbacks (Callbacks): Callback functions for various training events.
+        log_platform (bool): Upload to the saved Platform project only when this invocation opts in.
 
     Returns:
-        (tuple): Final validation results (P, R, mAP50, mAP50-95, val/box_loss, val/obj_loss, val/cls_loss).
+        (tuple | None): Precision, recall, mAP50, mAP50-95 and validation losses, or None on early cancellation.
 
     Examples:
         Single-GPU training:
@@ -168,6 +178,18 @@ def train(hyp, opt, device, callbacks):
     if not evolve:
         YAML.save(save_dir / "hyp.yaml", hyp)
         YAML.save(save_dir / "opt.yaml", vars(opt))
+
+    # Check for cancellation before opening other loggers or loading the dataset.
+    run = None
+    if log_platform:
+        if RANK in {-1, 0}:
+            run = PlatformLogger(opt, device, last, best)
+        if _broadcast_stop(bool(run and run.stop)):
+            if run:
+                run.close()
+            return None
+        if run:
+            callbacks.register_action("teardown", callback=run.close)
 
     # Loggers
     data_dict = None
@@ -250,10 +272,11 @@ def train(hyp, opt, device, callbacks):
     ema = ModelEMA(model) if RANK in {-1, 0} else None
 
     # Resume
-    best_fitness, start_epoch = 0.0, 0
+    best_fitness, best_epoch, start_epoch = 0.0, 0, 0
     if pretrained:
         if resume:
             best_fitness, start_epoch, epochs = smart_resume(ckpt, optimizer, ema, weights, epochs, resume)
+            best_epoch = ckpt.get("best_epoch", 0)
         del ckpt, csd
 
     # DP mode
@@ -343,6 +366,9 @@ def train(hyp, opt, device, callbacks):
     scaler = GradScaler(enabled=amp)
     stopper, stop = EarlyStopping(patience=opt.patience), False
     compute_loss = ComputeLoss(model)  # init loss class
+    if run and run.platform:
+        run.model, run.optimizer, run.validator.names = de_parallel(model), optimizer, names
+        loggers.platform = run
     callbacks.run("on_train_start")
     LOGGER.info(
         f"Image sizes {imgsz} train, {imgsz} val\n"
@@ -429,7 +455,9 @@ def train(hyp, opt, device, callbacks):
                 )
                 callbacks.run("on_train_batch_end", model, ni, imgs, targets, paths, list(mloss))
                 if callbacks.stop_training:
-                    return
+                    return None
+                if RANK == -1 and run and run.stop:  # DDP ranks finish the epoch together
+                    break
             # end batch ------------------------------------------------------------------------------------------------
 
         # Scheduler
@@ -440,9 +468,9 @@ def train(hyp, opt, device, callbacks):
             # mAP
             callbacks.run("on_train_epoch_end", epoch=epoch)
             ema.update_attr(model, include=["yaml", "nc", "hyp", "names", "stride", "class_weights"])
-            final_epoch = (epoch + 1 == epochs) or stopper.possible_stop
+            final_epoch = epoch + 1 == epochs or stopper.possible_stop or bool(run and run.stop)
             if not noval or final_epoch:  # Calculate mAP
-                results, maps, _ = validate.run(
+                results, maps, times = validate.run(
                     data_dict,
                     batch_size=batch_size // WORLD_SIZE * 2,
                     imgsz=imgsz,
@@ -455,19 +483,28 @@ def train(hyp, opt, device, callbacks):
                     callbacks=callbacks,
                     compute_loss=compute_loss,
                 )
+                if loggers.platform:
+                    loggers.platform.validator.speed["inference"] = times[1]
 
             # Update best mAP
             fi = fitness(np.array(results).reshape(1, -1))  # weighted combination of [P, R, mAP50, mAP50-95]
-            stop = stopper(epoch=epoch, fitness=fi)  # early stop check
-            best_fitness = max(best_fitness, fi)
+            stop = stopper(epoch=epoch, fitness=fi)
+            if fi >= best_fitness:
+                best_fitness, best_epoch = fi, epoch
             log_vals = list(mloss) + list(results) + lr
+            if loggers.platform:
+                run.stopper.best_epoch = best_epoch + 1  # Platform callbacks use one-based epochs
+                run.log_epoch(epoch, log_vals, loggers.keys, best_fitness, fi)
             callbacks.run("on_fit_epoch_end", log_vals, epoch, best_fitness, fi)
+            if run and run.stop:
+                stop = final_epoch = True
 
             # Save model
             if (not nosave) or (final_epoch and not evolve):  # if save
                 ckpt = {
                     "epoch": epoch,
                     "best_fitness": best_fitness,
+                    "best_epoch": best_epoch,
                     "model": deepcopy(de_parallel(model)).half(),
                     "ema": deepcopy(ema.ema).half(),
                     "updates": ema.updates,
@@ -485,14 +522,9 @@ def train(hyp, opt, device, callbacks):
                     torch.save(ckpt, w / f"epoch{epoch}.pt")
                 del ckpt
                 callbacks.run("on_model_save", last, epoch, final_epoch, best_fitness, fi)
+                stop |= bool(run and run.stop)  # Platform may respond while the checkpoint is being written
 
-        # EarlyStopping
-        if RANK != -1:  # if DDP training
-            broadcast_list = [stop if RANK == 0 else None]
-            dist.broadcast_object_list(broadcast_list, 0)  # broadcast 'stop' to all ranks
-            if RANK != 0:
-                stop = broadcast_list[0]
-        if stop:
+        if _broadcast_stop(stop):
             break  # must break all DDP ranks
 
         # end epoch ----------------------------------------------------------------------------------------------------
@@ -590,6 +622,7 @@ def parse_opt(known=False):
     parser.add_argument("--local_rank", type=int, default=-1, help="Automatic DDP Multi-GPU argument, do not modify")
 
     # Logger arguments
+    parser.add_argument("--platform-project", help="Ultralytics Platform project for metrics and checkpoints")
     parser.add_argument("--entity", default=None, help="Entity")
     parser.add_argument("--upload_dataset", nargs="?", const=True, default=False, help='Upload data, "val" option')
     parser.add_argument("--bbox_interval", type=int, default=-1, help="Set bounding-box image logging interval")
@@ -620,11 +653,20 @@ def main(opt, callbacks=None):
         check_requirements(ROOT / "requirements.txt")
 
     # Resume (from specified or most recent last.pt)
+    log_platform = bool(opt.platform_project)  # a saved project identifies the run but never authorizes an upload
     if opt.resume and not check_comet_resume(opt) and not opt.evolve:
         last = Path(check_file(opt.resume) if isinstance(opt.resume, str) else get_latest_run())
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
         opt_data = opt.data  # original dataset
         d = YAML.load(opt_yaml) if opt_yaml.is_file() else torch_load(last, map_location="cpu")["opt"]
+        if (
+            opt.platform_project
+            and opt.platform_project != d.get("platform_project")
+            and (Path(d["save_dir"]) / "platform_model_id.txt").is_file()
+        ):
+            raise ValueError("Resume with the original --platform-project or omit it to run locally.")
+        if log_platform:
+            d["platform_project"] = opt.platform_project
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
         if is_url(opt_data):
@@ -663,7 +705,10 @@ def main(opt, callbacks=None):
 
     # Train
     if not opt.evolve:
-        train(opt.hyp, opt, device, callbacks)
+        try:
+            train(opt.hyp, opt, device, callbacks, log_platform=log_platform)
+        finally:
+            callbacks.run("teardown")
 
     # Evolve hyperparameters (optional)
     else:
@@ -927,6 +972,7 @@ def run(**kwargs):
         sync_bn (bool, optional): Use synchronized BatchNorm, only available in DDP mode. Defaults to False.
         workers (int, optional): Maximum dataloader workers per rank in DDP mode. Defaults to 8.
         project (str, optional): Directory for saving training runs. Defaults to ROOT / 'runs/train'.
+        platform_project (str, optional): Ultralytics Platform project for metrics and checkpoints.
         name (str, optional): Name for saving the training run. Defaults to 'exp'.
         exist_ok (bool, optional): Allow existing project/name without incrementing. Defaults to False.
         quad (bool, optional): Use quad dataloader. Defaults to False.

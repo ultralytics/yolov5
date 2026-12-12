@@ -4,17 +4,19 @@
 import os
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import torch
-from packaging.version import parse
+from ultralytics.utils.callbacks import platform
 
 from utils.general import LOGGER, colorstr, cv2
 from utils.loggers.clearml.clearml_utils import ClearmlLogger, ClearmlNotConfiguredError
-from utils.loggers.wandb.wandb_utils import WandbLogger
+from utils.loggers.wandb.wandb_utils import WandbLogger, wandb, wandb_enabled
 from utils.plots import plot_images, plot_labels, plot_results
 from utils.torch_utils import de_parallel
 
-LOGGERS = ("csv", "tb", "wandb", "clearml", "comet")  # *.csv, TensorBoard, Weights & Biases, ClearML
+LOGGERS = ("csv", "tb", "platform", "wandb", "clearml", "comet")
 RANK = int(os.getenv("RANK", "-1"))
 
 try:
@@ -25,20 +27,6 @@ except ImportError:
         """Fall back to SummaryWriter returning None if TensorBoard is not installed."""
         return  # None = SummaryWriter(str)
 
-
-try:
-    import wandb
-
-    assert hasattr(wandb, "__version__")  # verify package import not local dir
-    if parse(wandb.__version__) >= parse("0.12.2") and RANK in {0, -1}:
-        try:
-            wandb_login_success = wandb.login(timeout=30)
-        except wandb.errors.UsageError:  # known non-TTY terminal issue
-            wandb_login_success = False
-        if not wandb_login_success:
-            wandb = None
-except (ImportError, AssertionError):
-    wandb = None
 
 try:
     import clearml
@@ -58,6 +46,43 @@ try:
         comet_ml = None
 except (ImportError, AssertionError):
     comet_ml = None
+
+
+class PlatformLogger:
+    """Expose the detection training state used by the Ultralytics Platform callbacks."""
+
+    def __init__(self, opt, device, last, best):
+        """Start tracking only the explicitly selected Platform project."""
+        from ultralytics.utils.metrics import DetMetrics
+
+        self.args = SimpleNamespace(**vars(opt))
+        self.args.project, self.args.model = opt.platform_project, opt.weights or opt.cfg
+        self.args.task, self.args.profile = "detect", False
+        self.source_data, self.save_dir = opt.data, Path(opt.save_dir)
+        self.args.name = self.save_dir.name
+        self.device, self.epochs, self.last, self.best = device, opt.epochs, last, best
+        self.validator = SimpleNamespace(metrics=DetMetrics(), speed={})
+        self.stopper = SimpleNamespace(best_epoch=0)
+        self.plots, self.stop = {}, False
+        self.platform = None
+        platform.on_pretrain_routine_start(self)
+        if not self.platform:
+            LOGGER.warning("Platform logging inactive. Check your Platform credentials and connection.")
+
+    def log_epoch(self, epoch, vals, keys, best_fitness, fi):
+        """Send one training epoch, excluding the separate final validation of best.pt."""
+        self.epoch, self.tloss = epoch, vals[:3]
+        self.metrics = dict(zip(self.validator.metrics.keys + keys[7:], map(float, vals[3:])))
+        self.fitness, self.best_fitness = fi.item(), np.asarray(best_fitness).item()
+        platform.on_fit_epoch_end(self)
+
+    def close(self):
+        """Restore console output when training exits before the normal completion callback."""
+        platform.callbacks["teardown"](self)
+
+    def label_loss_items(self, loss_items, prefix):
+        """Map box, objectness and classification losses to Platform series."""
+        return {f"{prefix}/{name}_loss": float(value) for name, value in zip(("box", "obj", "cls"), loss_items)}
 
 
 class Loggers:
@@ -100,7 +125,7 @@ class Loggers:
             self.tb = SummaryWriter(str(s))
 
         # W&B
-        if wandb and "wandb" in self.include:
+        if "wandb" in self.include and wandb_enabled():
             self.opt.hyp = self.hyp  # add hyperparameters
             self.wandb = WandbLogger(self.opt)
         else:
@@ -135,16 +160,11 @@ class Loggers:
 
     @property
     def remote_dataset(self):
-        """Fetches dataset dictionary from remote logging services like ClearML, Weights & Biases, or Comet ML."""
-        data_dict = None
-        if self.clearml:
-            data_dict = self.clearml.data_dict
-        if self.wandb:
-            data_dict = self.wandb.data_dict
-        if self.comet_logger:
-            data_dict = self.comet_logger.data_dict
-
-        return data_dict
+        """Return the dataset resolved by a configured logger."""
+        for logger in (self.comet_logger, self.wandb, self.clearml):
+            if logger and logger.data_dict:
+                return logger.data_dict
+        return None
 
     def on_train_start(self):
         """Initializes the training process for Comet ML logger if it's configured."""
@@ -228,6 +248,7 @@ class Loggers:
     def on_fit_epoch_end(self, vals, epoch, best_fitness, fi):
         """Callback that logs metrics and saves them to CSV at the end of each fit (train+val) epoch."""
         x = dict(zip(self.keys, vals))
+
         if self.csv:
             file = self.save_dir / "results.csv"
             n = len(x) + 1  # number of cols
@@ -248,6 +269,8 @@ class Loggers:
                     self.wandb.wandb_run.summary[name] = best_results[i]  # log best results in the summary
             self.wandb.log(x)
             self.wandb.end_epoch()
+            if not self.wandb.wandb_run:
+                self.wandb = None
 
         if self.clearml:
             self.clearml.current_epoch_logged_images = set()  # reset epoch image limit
@@ -258,6 +281,9 @@ class Loggers:
 
     def on_model_save(self, last, epoch, final_epoch, best_fitness, fi):
         """Callback that handles model saving events, logging to Weights & Biases or ClearML if enabled."""
+        if self.platform:
+            platform.on_model_save(self.platform)
+
         if (epoch + 1) % self.opt.save_period == 0 and not final_epoch and self.opt.save_period != -1:
             if self.wandb:
                 self.wandb.log_model(last.parent, self.opt, epoch, fi, best_model=best_fitness == fi)
@@ -271,6 +297,11 @@ class Loggers:
 
     def on_train_end(self, last, best, epoch, results):
         """Callback that runs at the end of training to save plots and log results."""
+        if run := self.platform:
+            run.metrics = dict(zip(run.validator.metrics.keys + self.keys[7:10], map(float, results)))
+            run.fitness = run.best_fitness
+            platform.on_train_end(run)
+
         if self.plots:
             plot_results(file=self.save_dir / "results.csv")  # save results.png
         files = ["results.png", "confusion_matrix.png", *(f"{x}_curve.png" for x in ("F1", "PR", "P", "R"))]
@@ -341,7 +372,7 @@ class GenericLogger:
             )
             self.tb = SummaryWriter(str(self.save_dir))
 
-        if wandb and "wandb" in self.include:
+        if "wandb" in self.include and wandb_enabled():
             self.wandb = wandb.init(
                 project=web_project_name(str(opt.project)), name=None if opt.name == "exp" else opt.name, config=opt
             )
