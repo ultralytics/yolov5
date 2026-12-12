@@ -1,82 +1,51 @@
 # Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 
-# WARNING ⚠️ wandb is deprecated and will be removed in future release.
-# See supported integrations at https://github.com/ultralytics/yolov5#integrations
+"""Weights & Biases training logger."""
 
 import logging
 import os
-import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-from utils.general import LOGGER, colorstr
-
-FILE = Path(__file__).resolve()
-ROOT = FILE.parents[3]  # YOLOv5 root directory
-if str(ROOT) not in sys.path:
-    sys.path.append(str(ROOT))  # add ROOT to PATH
-RANK = int(os.getenv("RANK", "-1"))
-DEPRECATION_WARNING = (
-    f"{colorstr('wandb')}: wandb is deprecated and will be removed in a future release. "
-    f"See supported integrations at https://github.com/ultralytics/yolov5#integrations."
-)
+from utils.general import LOGGER
 
 try:
     import wandb
 
     assert hasattr(wandb, "__version__")  # verify package import not local dir
-    LOGGER.warning(DEPRECATION_WARNING)
 except (ImportError, AssertionError):
     wandb = None
 
 
+def wandb_enabled():
+    """Authenticate only when training uses W&B, respecting local runs without credentials."""
+    if not wandb or os.getenv("WANDB_MODE") == "disabled":
+        return False
+    if wandb.run or os.getenv("WANDB_MODE") in {"offline", "dryrun"}:
+        return True
+    try:
+        return wandb.login(timeout=30)
+    except wandb.errors.Error:
+        return False  # No credentials in a non-interactive session
+
+
 class WandbLogger:
-    """Log training runs, datasets, models, and predictions to Weights & Biases.
-
-    This logger sends information to W&B at wandb.ai. By default, this information includes hyperparameters, system
-    configuration and metrics, model metrics, and basic data metrics and analyses.
-
-    By providing additional command line arguments to train.py, datasets, models and predictions can also be logged.
-
-    For more on how this logger is used, see the Weights & Biases documentation:
-    https://docs.wandb.com/guides/integrations/yolov5
-    """
+    """Log training metrics, validation images and model artifacts to Weights & Biases."""
 
     def __init__(self, opt, run_id=None, job_type="Training"):
-        """- Initialize WandbLogger instance - Upload dataset if opt.upload_dataset is True - Setup training processes
-        if job_type is 'Training'.
-
-        Args:
-            opt (namespace): Commandline arguments for this run:
-            run_id (str): Run ID of W&B run to be resumed
-            job_type (str): To set the job_type for this run
-        """
-        # Pre-training routine
-        self.job_type = job_type
-        self.wandb, self.wandb_run = wandb, wandb.run if wandb else None
-        self.val_artifact, self.train_artifact = None, None
-        self.train_artifact_path, self.val_artifact_path = None, None
-        self.result_artifact = None
-        self.val_table, self.result_table = None, None
-        self.max_imgs_to_log = 16
-        self.data_dict = None
-        if self.wandb:
-            self.wandb_run = wandb.run or wandb.init(
-                config=opt,
-                resume="allow",
-                project="YOLOv5" if opt.project == "runs/train" else Path(opt.project).stem,
-                entity=opt.entity,
-                name=opt.name if opt.name != "exp" else None,
-                job_type=job_type,
-                id=run_id,
-                allow_val_change=True,
-            )
-
-        if self.wandb_run and self.job_type == "Training":
-            if isinstance(opt.data, dict):
-                # This means another dataset manager has already processed the dataset info (e.g. ClearML)
-                # and they will have stored the already processed dict in opt.data
-                self.data_dict = opt.data
+        """Start a training run or reuse the active W&B run."""
+        self.data_dict = opt.data if isinstance(opt.data, dict) else None
+        self.wandb_run = wandb.run or wandb.init(
+            config=opt,
+            resume="allow" if run_id else None,
+            project="YOLOv5" if opt.project == "runs/train" else Path(opt.project).stem,
+            entity=opt.entity,
+            name=opt.name if opt.name != "exp" else None,
+            job_type=job_type,
+            id=run_id,
+            allow_val_change=True,
+        )
+        if job_type == "Training":
             self.setup_training(opt)
 
     def setup_training(self, opt):
@@ -111,18 +80,13 @@ class WandbLogger:
                 "save period": opt.save_period,
                 "project": opt.project,
                 "total_epochs": opt.epochs,
-                "fitness_score": fitness_score,
+                "fitness_score": fitness_score.item(),
             },
         )
         model_artifact.add_file(str(path / "last.pt"), name="last.pt")
         wandb.log_artifact(
             model_artifact,
-            aliases=[
-                "latest",
-                "last",
-                f"epoch {self.current_epoch!s}",
-                "best" if best_model else "",
-            ],
+            aliases=["latest", "last", f"epoch-{self.current_epoch}"] + (["best"] if best_model else []),
         )
         LOGGER.info(f"Saving model artifact on epoch {epoch + 1}")
 
@@ -133,8 +97,7 @@ class WandbLogger:
             log_dict (Dict): metrics/media to be logged in current step
         """
         if self.wandb_run:
-            for key, value in log_dict.items():
-                self.log_dict[key] = value
+            self.log_dict.update(log_dict)
 
     def end_epoch(self):
         """Commit the accumulated log_dict to W&B and reset it."""
@@ -142,7 +105,7 @@ class WandbLogger:
             with all_logging_disabled():
                 try:
                     wandb.log(self.log_dict)
-                except BaseException as e:
+                except (wandb.errors.Error, OSError, ValueError, TypeError) as e:
                     LOGGER.info(
                         f"An error occurred in wandb logger. The training will proceed without interruption. More info\n{e}"
                     )
@@ -156,8 +119,7 @@ class WandbLogger:
             if self.log_dict:
                 with all_logging_disabled():
                     wandb.log(self.log_dict)
-            wandb.run.finish()
-            LOGGER.warning(DEPRECATION_WARNING)
+            self.wandb_run.finish()
 
 
 @contextmanager

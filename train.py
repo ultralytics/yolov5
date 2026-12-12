@@ -78,7 +78,7 @@ from utils.general import (
     print_mutation,
     strip_optimizer,
 )
-from utils.loggers import Loggers
+from utils.loggers import Loggers, PlatformLogger
 from utils.loggers.comet.comet_utils import check_comet_resume
 from utils.loss import ComputeLoss
 from utils.metrics import fitness
@@ -343,6 +343,10 @@ def train(hyp, opt, device, callbacks):
     scaler = GradScaler(enabled=amp)
     stopper, stop = EarlyStopping(patience=opt.patience), False
     compute_loss = ComputeLoss(model)  # init loss class
+    if RANK in {-1, 0} and opt.platform_project and not evolve:
+        run = PlatformLogger(opt, model, device, optimizer, names, epochs, last, best)
+        if run.platform:
+            loggers.platform = run
     callbacks.run("on_train_start")
     LOGGER.info(
         f"Image sizes {imgsz} train, {imgsz} val\n"
@@ -442,7 +446,7 @@ def train(hyp, opt, device, callbacks):
             ema.update_attr(model, include=["yaml", "nc", "hyp", "names", "stride", "class_weights"])
             final_epoch = (epoch + 1 == epochs) or stopper.possible_stop
             if not noval or final_epoch:  # Calculate mAP
-                results, maps, _ = validate.run(
+                results, maps, times = validate.run(
                     data_dict,
                     batch_size=batch_size // WORLD_SIZE * 2,
                     imgsz=imgsz,
@@ -455,10 +459,12 @@ def train(hyp, opt, device, callbacks):
                     callbacks=callbacks,
                     compute_loss=compute_loss,
                 )
+                if loggers.platform:
+                    loggers.platform.validator.speed["inference"] = times[1]
 
             # Update best mAP
             fi = fitness(np.array(results).reshape(1, -1))  # weighted combination of [P, R, mAP50, mAP50-95]
-            stop = stopper(epoch=epoch, fitness=fi)  # early stop check
+            stop = stopper(epoch=epoch, fitness=fi) or bool(loggers.platform and loggers.platform.stop)
             best_fitness = max(best_fitness, fi)
             log_vals = list(mloss) + list(results) + lr
             callbacks.run("on_fit_epoch_end", log_vals, epoch, best_fitness, fi)
@@ -590,6 +596,7 @@ def parse_opt(known=False):
     parser.add_argument("--local_rank", type=int, default=-1, help="Automatic DDP Multi-GPU argument, do not modify")
 
     # Logger arguments
+    parser.add_argument("--platform-project", help="Ultralytics Platform project for metrics and checkpoints")
     parser.add_argument("--entity", default=None, help="Entity")
     parser.add_argument("--upload_dataset", nargs="?", const=True, default=False, help='Upload data, "val" option')
     parser.add_argument("--bbox_interval", type=int, default=-1, help="Set bounding-box image logging interval")
@@ -625,6 +632,7 @@ def main(opt, callbacks=None):
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
         opt_data = opt.data  # original dataset
         d = YAML.load(opt_yaml) if opt_yaml.is_file() else torch_load(last, map_location="cpu")["opt"]
+        d["platform_project"] = opt.platform_project  # resuming a local checkpoint requires a fresh upload opt-in
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
         if is_url(opt_data):
@@ -927,6 +935,7 @@ def run(**kwargs):
         sync_bn (bool, optional): Use synchronized BatchNorm, only available in DDP mode. Defaults to False.
         workers (int, optional): Maximum dataloader workers per rank in DDP mode. Defaults to 8.
         project (str, optional): Directory for saving training runs. Defaults to ROOT / 'runs/train'.
+        platform_project (str, optional): Ultralytics Platform project for metrics and checkpoints.
         name (str, optional): Name for saving the training run. Defaults to 'exp'.
         exist_ok (bool, optional): Allow existing project/name without incrementing. Defaults to False.
         quad (bool, optional): Use quad dataloader. Defaults to False.

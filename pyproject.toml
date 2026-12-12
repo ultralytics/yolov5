@@ -75,7 +75,7 @@ dependencies = [
     "pandas>=1.1.4",
     "seaborn>=0.11.0", # plotting
     "packaging", # general utilities
-    "ultralytics>=8.4.224"
+    "ultralytics>=8.4.233"
 ]
 
 # Optional dependencies ------------------------------------------------------------------------------------------------
@@ -97,6 +97,7 @@ export = [
 # tflite-support  # for TFLite model metadata
 # tensorrt  # TensorRT export
 logging = [
+    "wandb", # https://docs.ultralytics.com/integrations/weights-biases
     "comet_ml", # https://docs.ultralytics.com/integrations/comet
     "tensorboard>=2.13.0",
 ]
