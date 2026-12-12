@@ -111,7 +111,7 @@ def _broadcast_stop(stop):
     return stop
 
 
-def train(hyp, opt, device, callbacks):
+def train(hyp, opt, device, callbacks, *, log_platform=False):
     """Train a YOLOv5 model on a custom dataset using specified hyperparameters, options, and device, managing datasets,
     model architecture, loss computation, and optimizer steps.
 
@@ -120,6 +120,7 @@ def train(hyp, opt, device, callbacks):
         opt (argparse.Namespace): Parsed command-line arguments containing training options.
         device (torch.device): Device on which training occurs, e.g., 'cuda' or 'cpu'.
         callbacks (Callbacks): Callback functions for various training events.
+        log_platform (bool): Upload to the saved Platform project only when this invocation opts in.
 
     Returns:
         (tuple): Final validation results (P, R, mAP50, mAP50-95, val/box_loss, val/obj_loss, val/cls_loss).
@@ -180,7 +181,7 @@ def train(hyp, opt, device, callbacks):
 
     # Check for cancellation before opening other loggers or loading the dataset.
     run = None
-    if getattr(opt, "platform_project", None) and not evolve:
+    if log_platform:
         if RANK in {-1, 0}:
             run = PlatformLogger(opt, device, last, best)
         if _broadcast_stop(bool(run and run.stop)):
@@ -271,12 +272,11 @@ def train(hyp, opt, device, callbacks):
     ema = ModelEMA(model) if RANK in {-1, 0} else None
 
     # Resume
-    best_fitness, start_epoch = 0.0, 0
+    best_fitness, best_epoch, start_epoch = 0.0, 0, 0
     if pretrained:
         if resume:
             best_fitness, start_epoch, epochs = smart_resume(ckpt, optimizer, ema, weights, epochs, resume)
-            if run:
-                run.stopper.best_epoch = ckpt.get("platform_best_epoch", 0)
+            best_epoch = ckpt.get("best_epoch", 0)
         del ckpt, csd
 
     # DP mode
@@ -487,9 +487,11 @@ def train(hyp, opt, device, callbacks):
             # Update best mAP
             fi = fitness(np.array(results).reshape(1, -1))  # weighted combination of [P, R, mAP50, mAP50-95]
             stop = stopper(epoch=epoch, fitness=fi)
-            best_fitness = max(best_fitness, fi)
+            if fi >= best_fitness:
+                best_fitness, best_epoch = fi, epoch
             log_vals = list(mloss) + list(results) + lr
             if loggers.platform:
+                run.stopper.best_epoch = best_epoch + 1  # Platform callbacks use one-based epochs
                 run.log_epoch(epoch, log_vals, loggers.keys, best_fitness, fi)
             callbacks.run("on_fit_epoch_end", log_vals, epoch, best_fitness, fi)
             if run and run.stop:
@@ -500,6 +502,7 @@ def train(hyp, opt, device, callbacks):
                 ckpt = {
                     "epoch": epoch,
                     "best_fitness": best_fitness,
+                    "best_epoch": best_epoch,
                     "model": deepcopy(de_parallel(model)).half(),
                     "ema": deepcopy(ema.ema).half(),
                     "updates": ema.updates,
@@ -508,9 +511,6 @@ def train(hyp, opt, device, callbacks):
                     "git": GIT_INFO,  # {remote, branch, commit} if a git repo
                     "date": datetime.now().isoformat(),
                 }
-
-                if loggers.platform:
-                    ckpt["platform_best_epoch"] = run.stopper.best_epoch
 
                 # Save last, best and delete
                 torch.save(ckpt, last)
@@ -650,6 +650,7 @@ def main(opt, callbacks=None):
         check_requirements(ROOT / "requirements.txt")
 
     # Resume (from specified or most recent last.pt)
+    log_platform = bool(opt.platform_project)  # a saved project identifies the run but never authorizes an upload
     if opt.resume and not check_comet_resume(opt) and not opt.evolve:
         last = Path(check_file(opt.resume) if isinstance(opt.resume, str) else get_latest_run())
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
@@ -661,7 +662,8 @@ def main(opt, callbacks=None):
             and (Path(d["save_dir"]) / "platform_model_id.txt").is_file()
         ):
             raise ValueError("Resume with the original --platform-project or omit it to run locally.")
-        d["platform_project"] = opt.platform_project  # resuming a local checkpoint requires a fresh upload opt-in
+        if log_platform:
+            d["platform_project"] = opt.platform_project
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
         if is_url(opt_data):
@@ -701,7 +703,7 @@ def main(opt, callbacks=None):
     # Train
     if not opt.evolve:
         try:
-            train(opt.hyp, opt, device, callbacks)
+            train(opt.hyp, opt, device, callbacks, log_platform=log_platform)
         finally:
             callbacks.run("teardown")
 

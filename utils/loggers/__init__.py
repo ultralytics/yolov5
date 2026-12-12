@@ -74,8 +74,6 @@ class PlatformLogger:
         self.epoch, self.tloss = epoch, vals[:3]
         self.metrics = dict(zip(self.validator.metrics.keys + keys[7:], map(float, vals[3:])))
         self.fitness, self.best_fitness = fi.item(), np.asarray(best_fitness).item()
-        if fi == best_fitness:
-            self.stopper.best_epoch = epoch + 1
         platform.on_fit_epoch_end(self)
 
     def close(self):
