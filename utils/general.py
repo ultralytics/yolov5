@@ -42,23 +42,27 @@ from ultralytics.utils import (  # noqa: F401
     YAML,
     colorstr,
     get_default_args,
+    is_kaggle,
     url2file,
 )
 from ultralytics.utils.checks import check_font, is_ascii
 from ultralytics.utils.checks import check_requirements as check_requirements_ultralytics
 from ultralytics.utils.downloads import download as download_ultralytics
 from ultralytics.utils.files import WorkingDirectory, file_date, file_size, get_latest_run  # noqa: F401
+from ultralytics.utils.files import increment_path as increment_path_ultralytics
 from ultralytics.utils.git import GitRepo
 from ultralytics.utils.ops import (  # noqa: F401
     Profile,
     clip_boxes,
+    clip_coords,
     make_divisible,
     segments2boxes,
     xywh2xyxy,
     xywhn2xyxy,
     xyxy2xywhn,
 )
-from ultralytics.utils.patches import torch_load
+from ultralytics.utils.patches import imshow as imshow_ultralytics
+from ultralytics.utils.patches import imwrite, torch_load
 from ultralytics.utils.torch_utils import intersect_dicts, one_cycle  # noqa: F401
 
 from utils import TryExcept, emojis
@@ -109,11 +113,6 @@ def is_jupyter():
 
         return get_ipython() is not None
     return False
-
-
-def is_kaggle():
-    """Checks if the current environment is a Kaggle Notebook by validating environment variables."""
-    return os.environ.get("PWD") == "/kaggle/working" and os.environ.get("KAGGLE_URL_BASE") == "https://www.kaggle.com"
 
 
 def is_docker() -> bool:
@@ -525,13 +524,8 @@ def scale_segments(img1_shape, segments, img0_shape, ratio_pad=None, normalize=F
 
 
 def clip_segments(segments, shape):
-    """Clips segment coordinates (xy1, xy2, ...) to an image's boundaries given its shape (height, width)."""
-    if isinstance(segments, torch.Tensor):  # faster individually
-        segments[:, 0].clamp_(0, shape[1])  # x
-        segments[:, 1].clamp_(0, shape[0])  # y
-    else:  # np.array (faster grouped)
-        segments[:, 0] = segments[:, 0].clip(0, shape[1])  # x
-        segments[:, 1] = segments[:, 1].clip(0, shape[0])  # y
+    """Clip segment coordinates in place."""
+    clip_coords(segments, shape)
 
 
 def non_max_suppression(
@@ -741,37 +735,11 @@ def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve
 
 
 def increment_path(path, exist_ok=False, sep="", mkdir=False):
-    """Generates an incremented file or directory path if it exists, with optional mkdir; args: path, exist_ok=False,
-    sep="", mkdir=False.
-
-    Example: runs/exp --> runs/exp{sep}2, runs/exp{sep}3, ... etc
-    """
-    path = Path(path)  # os-agnostic
-    if path.exists() and not exist_ok:
-        path, suffix = (path.with_suffix(""), path.suffix) if path.is_file() else (path, "")
-
-        # Method 1
-        for n in range(2, 9999):
-            p = f"{path}{sep}{n}{suffix}"  # increment path
-            if not os.path.exists(p):
-                break
-        path = Path(p)
-
-        # Method 2 (deprecated)
-        # dirs = glob.glob(f"{path}{sep}*")  # similar paths
-        # matches = [re.search(rf"{path.stem}{sep}(\d+)", d) for d in dirs]
-        # i = [int(m.groups()[0]) for m in matches if m]  # indices
-        # n = max(i) + 1 if i else 2  # increment number
-        # path = Path(f"{path}{sep}{n}{suffix}")  # increment path
-
-    if mkdir:
-        path.mkdir(parents=True, exist_ok=True)  # make directory
-
-    return path
+    """Increment a path using the YOLOv5 default separator (runs/exp2)."""
+    return increment_path_ultralytics(path, exist_ok=exist_ok, sep=sep, mkdir=mkdir)
 
 
 # OpenCV Multilanguage-friendly functions ------------------------------------------------------------------------------------
-imshow_ = cv2.imshow  # copy to avoid recursion errors
 
 
 def imread(filename, flags=cv2.IMREAD_COLOR):
@@ -781,18 +749,9 @@ def imread(filename, flags=cv2.IMREAD_COLOR):
     return cv2.imdecode(np.fromfile(filename, np.uint8), flags)
 
 
-def imwrite(filename, img):
-    """Writes an image to a file, returns True on success and False on failure, supports multilanguage paths."""
-    try:
-        cv2.imencode(Path(filename).suffix, img)[1].tofile(filename)
-        return True
-    except Exception:
-        return False
-
-
 def imshow(path, im):
-    """Displays an image using Unicode path, requires encoded path and image matrix as input."""
-    imshow_(path.encode("unicode_escape").decode(), im)
+    """Display an image using the legacy path and im keyword arguments."""
+    imshow_ultralytics(path, im)
 
 
 if Path(inspect.stack()[0].filename).parent.parent.as_posix() in inspect.stack()[-1].filename:
