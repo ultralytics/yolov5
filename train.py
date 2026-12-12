@@ -102,6 +102,15 @@ WORLD_SIZE = int(os.getenv("WORLD_SIZE", "1"))
 GIT_INFO = check_git_info()
 
 
+def _broadcast_stop(stop):
+    """Share the primary rank's decision before any worker starts another epoch."""
+    if RANK != -1:
+        decision = [stop]
+        dist.broadcast_object_list(decision, 0)
+        return decision[0]
+    return stop
+
+
 def train(hyp, opt, device, callbacks):
     """Train a YOLOv5 model on a custom dataset using specified hyperparameters, options, and device, managing datasets,
     model architecture, loss computation, and optimizer steps.
@@ -168,6 +177,18 @@ def train(hyp, opt, device, callbacks):
     if not evolve:
         YAML.save(save_dir / "hyp.yaml", hyp)
         YAML.save(save_dir / "opt.yaml", vars(opt))
+
+    # Check for cancellation before opening other loggers or loading the dataset.
+    run = None
+    if getattr(opt, "platform_project", None) and not evolve:
+        if RANK in {-1, 0}:
+            run = PlatformLogger(opt, device, last, best)
+        if _broadcast_stop(bool(run and run.stop)):
+            if run:
+                run.close()
+            return
+        if run:
+            callbacks.register_action("teardown", callback=run.close)
 
     # Loggers
     data_dict = None
@@ -343,10 +364,9 @@ def train(hyp, opt, device, callbacks):
     scaler = GradScaler(enabled=amp)
     stopper, stop = EarlyStopping(patience=opt.patience), False
     compute_loss = ComputeLoss(model)  # init loss class
-    if RANK in {-1, 0} and opt.platform_project and not evolve:
-        run = PlatformLogger(opt, model, device, optimizer, names, epochs, last, best)
-        if run.platform:
-            loggers.platform = run
+    if run and run.platform:
+        run.model, run.optimizer, run.validator.names = de_parallel(model), optimizer, names
+        loggers.platform = run
     callbacks.run("on_train_start")
     LOGGER.info(
         f"Image sizes {imgsz} train, {imgsz} val\n"
@@ -464,7 +484,7 @@ def train(hyp, opt, device, callbacks):
 
             # Update best mAP
             fi = fitness(np.array(results).reshape(1, -1))  # weighted combination of [P, R, mAP50, mAP50-95]
-            stop = stopper(epoch=epoch, fitness=fi) or bool(loggers.platform and loggers.platform.stop)
+            stop = stopper(epoch=epoch, fitness=fi)
             best_fitness = max(best_fitness, fi)
             log_vals = list(mloss) + list(results) + lr
             callbacks.run("on_fit_epoch_end", log_vals, epoch, best_fitness, fi)
@@ -492,13 +512,7 @@ def train(hyp, opt, device, callbacks):
                 del ckpt
                 callbacks.run("on_model_save", last, epoch, final_epoch, best_fitness, fi)
 
-        # EarlyStopping
-        if RANK != -1:  # if DDP training
-            broadcast_list = [stop if RANK == 0 else None]
-            dist.broadcast_object_list(broadcast_list, 0)  # broadcast 'stop' to all ranks
-            if RANK != 0:
-                stop = broadcast_list[0]
-        if stop:
+        if _broadcast_stop(stop or bool(run and run.stop)):
             break  # must break all DDP ranks
 
         # end epoch ----------------------------------------------------------------------------------------------------
@@ -671,7 +685,10 @@ def main(opt, callbacks=None):
 
     # Train
     if not opt.evolve:
-        train(opt.hyp, opt, device, callbacks)
+        try:
+            train(opt.hyp, opt, device, callbacks)
+        finally:
+            callbacks.run("teardown")
 
     # Evolve hyperparameters (optional)
     else:

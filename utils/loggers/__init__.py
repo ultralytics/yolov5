@@ -51,7 +51,7 @@ except (ImportError, AssertionError):
 class PlatformLogger:
     """Expose the detection training state used by the Ultralytics Platform callbacks."""
 
-    def __init__(self, opt, model, device, optimizer, names, epochs, last, best):
+    def __init__(self, opt, device, last, best):
         """Start tracking only the explicitly selected Platform project."""
         from ultralytics.utils.metrics import DetMetrics
 
@@ -59,15 +59,18 @@ class PlatformLogger:
         self.args.project, self.args.model = opt.platform_project, opt.weights or opt.cfg
         self.args.task, self.args.profile = "detect", False
         self.source_data, self.save_dir = opt.data, Path(opt.save_dir)
-        self.model, self.device, self.optimizer = de_parallel(model), device, optimizer
-        self.epochs, self.last, self.best = epochs, last, best
-        self.validator = SimpleNamespace(names=names, metrics=DetMetrics(names), speed={})
+        self.device, self.epochs, self.last, self.best = device, opt.epochs, last, best
+        self.validator = SimpleNamespace(metrics=DetMetrics(), speed={})
         self.stopper = SimpleNamespace(best_epoch=0)
         self.plots, self.stop = {}, False
         self.platform = None
         platform.on_pretrain_routine_start(self)
         if not self.platform:
             LOGGER.warning("Platform logging inactive. Check your Platform credentials and connection.")
+
+    def close(self):
+        """Restore console output when training exits before the normal completion callback."""
+        platform.callbacks["teardown"](self)
 
     def label_loss_items(self, loss_items, prefix):
         """Map box, objectness and classification losses to Platform series."""
