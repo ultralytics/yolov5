@@ -59,6 +59,7 @@ class PlatformLogger:
         self.args.project, self.args.model = opt.platform_project, opt.weights or opt.cfg
         self.args.task, self.args.profile = "detect", False
         self.source_data, self.save_dir = opt.data, Path(opt.save_dir)
+        self.args.name = self.save_dir.name
         self.device, self.epochs, self.last, self.best = device, opt.epochs, last, best
         self.validator = SimpleNamespace(metrics=DetMetrics(), speed={})
         self.stopper = SimpleNamespace(best_epoch=0)
@@ -67,6 +68,15 @@ class PlatformLogger:
         platform.on_pretrain_routine_start(self)
         if not self.platform:
             LOGGER.warning("Platform logging inactive. Check your Platform credentials and connection.")
+
+    def log_epoch(self, epoch, vals, keys, best_fitness, fi):
+        """Send one training epoch, excluding the separate final validation of best.pt."""
+        self.epoch, self.tloss = epoch, vals[:3]
+        self.metrics = dict(zip(self.validator.metrics.keys + keys[7:], map(float, vals[3:])))
+        self.fitness, self.best_fitness = fi.item(), np.asarray(best_fitness).item()
+        if fi == best_fitness:
+            self.stopper.best_epoch = epoch + 1
+        platform.on_fit_epoch_end(self)
 
     def close(self):
         """Restore console output when training exits before the normal completion callback."""
@@ -152,16 +162,10 @@ class Loggers:
 
     @property
     def remote_dataset(self):
-        """Fetches dataset dictionary from remote logging services like ClearML, Weights & Biases, or Comet ML."""
-        data_dict = None
-        if self.clearml:
-            data_dict = self.clearml.data_dict
-        if self.wandb:
-            data_dict = self.wandb.data_dict
-        if self.comet_logger:
-            data_dict = self.comet_logger.data_dict
-
-        return data_dict
+        """Return the dataset resolved by a configured logger."""
+        for logger in (self.comet_logger, self.wandb, self.clearml):
+            if logger and logger.data_dict:
+                return logger.data_dict
 
     def on_train_start(self):
         """Initializes the training process for Comet ML logger if it's configured."""
@@ -245,13 +249,6 @@ class Loggers:
     def on_fit_epoch_end(self, vals, epoch, best_fitness, fi):
         """Callback that logs metrics and saves them to CSV at the end of each fit (train+val) epoch."""
         x = dict(zip(self.keys, vals))
-        if run := self.platform:
-            run.epoch, run.tloss = epoch, vals[:3]
-            run.metrics = dict(zip(run.validator.metrics.keys + self.keys[7:], map(float, vals[3:])))
-            run.fitness, run.best_fitness = fi.item(), np.asarray(best_fitness).item()
-            if fi == best_fitness:
-                run.stopper.best_epoch = epoch + 1
-            platform.on_fit_epoch_end(run)
 
         if self.csv:
             file = self.save_dir / "results.csv"

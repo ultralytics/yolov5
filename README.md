@@ -192,7 +192,7 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 
 For detection training with `train.py`, `--project` sets the local output directory. To compare runs online, choose a logger.
 
-- [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) requires Python 3.11 or later. Set `ULTRALYTICS_API_KEY` and add `--platform-project yolov5-demo` to your training command to upload metrics, logs, and checkpoints. Pass the flag again when resuming.
+- [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) requires Python 3.11 or later. Set `ULTRALYTICS_API_KEY` and add `--platform-project yolov5-demo` to your training command to upload metrics, logs, and checkpoints. To resume logging, pass the same `--platform-project` again.
 - For [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases), run `pip install wandb` and `wandb login` before training. Set `WANDB_MODE=offline` to record a run locally or `WANDB_MODE=disabled` to skip W&B.
 
 See [all integrations](https://docs.ultralytics.com/integrations) for dataset labeling with [Roboflow](https://docs.ultralytics.com/integrations/roboflow) and deployment with [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino).

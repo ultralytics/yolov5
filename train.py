@@ -275,6 +275,8 @@ def train(hyp, opt, device, callbacks):
     if pretrained:
         if resume:
             best_fitness, start_epoch, epochs = smart_resume(ckpt, optimizer, ema, weights, epochs, resume)
+            if run:
+                run.stopper.best_epoch = ckpt.get("platform_best_epoch", 0)
         del ckpt, csd
 
     # DP mode
@@ -487,7 +489,11 @@ def train(hyp, opt, device, callbacks):
             stop = stopper(epoch=epoch, fitness=fi)
             best_fitness = max(best_fitness, fi)
             log_vals = list(mloss) + list(results) + lr
+            if loggers.platform:
+                run.log_epoch(epoch, log_vals, loggers.keys, best_fitness, fi)
             callbacks.run("on_fit_epoch_end", log_vals, epoch, best_fitness, fi)
+            if run and run.stop:
+                stop = final_epoch = True
 
             # Save model
             if (not nosave) or (final_epoch and not evolve):  # if save
@@ -503,6 +509,9 @@ def train(hyp, opt, device, callbacks):
                     "date": datetime.now().isoformat(),
                 }
 
+                if loggers.platform:
+                    ckpt["platform_best_epoch"] = run.stopper.best_epoch
+
                 # Save last, best and delete
                 torch.save(ckpt, last)
                 if best_fitness == fi:
@@ -512,7 +521,7 @@ def train(hyp, opt, device, callbacks):
                 del ckpt
                 callbacks.run("on_model_save", last, epoch, final_epoch, best_fitness, fi)
 
-        if _broadcast_stop(stop or bool(run and run.stop)):
+        if _broadcast_stop(stop):
             break  # must break all DDP ranks
 
         # end epoch ----------------------------------------------------------------------------------------------------
@@ -646,6 +655,12 @@ def main(opt, callbacks=None):
         opt_yaml = last.parent.parent / "opt.yaml"  # train options yaml
         opt_data = opt.data  # original dataset
         d = YAML.load(opt_yaml) if opt_yaml.is_file() else torch_load(last, map_location="cpu")["opt"]
+        if (
+            opt.platform_project
+            and opt.platform_project != d.get("platform_project")
+            and (Path(d["save_dir"]) / "platform_model_id.txt").is_file()
+        ):
+            raise ValueError("Resume with the original --platform-project or omit it to run locally.")
         d["platform_project"] = opt.platform_project  # resuming a local checkpoint requires a fresh upload opt-in
         opt = argparse.Namespace(**d)  # replace
         opt.cfg, opt.weights, opt.resume = "", str(last), True  # reinstate
