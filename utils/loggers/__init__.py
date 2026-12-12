@@ -164,6 +164,7 @@ class Loggers:
         for logger in (self.comet_logger, self.wandb, self.clearml):
             if logger and logger.data_dict:
                 return logger.data_dict
+        return None
 
     def on_train_start(self):
         """Initializes the training process for Comet ML logger if it's configured."""

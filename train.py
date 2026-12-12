@@ -123,7 +123,7 @@ def train(hyp, opt, device, callbacks, *, log_platform=False):
         log_platform (bool): Upload to the saved Platform project only when this invocation opts in.
 
     Returns:
-        (tuple): Final validation results (P, R, mAP50, mAP50-95, val/box_loss, val/obj_loss, val/cls_loss).
+        (tuple | None): Precision, recall, mAP50, mAP50-95 and validation losses, or None on early cancellation.
 
     Examples:
         Single-GPU training:
@@ -187,7 +187,7 @@ def train(hyp, opt, device, callbacks, *, log_platform=False):
         if _broadcast_stop(bool(run and run.stop)):
             if run:
                 run.close()
-            return
+            return None
         if run:
             callbacks.register_action("teardown", callback=run.close)
 
@@ -455,7 +455,9 @@ def train(hyp, opt, device, callbacks, *, log_platform=False):
                 )
                 callbacks.run("on_train_batch_end", model, ni, imgs, targets, paths, list(mloss))
                 if callbacks.stop_training:
-                    return
+                    return None
+                if RANK == -1 and run and run.stop:  # DDP ranks finish the epoch together
+                    break
             # end batch ------------------------------------------------------------------------------------------------
 
         # Scheduler
@@ -466,7 +468,7 @@ def train(hyp, opt, device, callbacks, *, log_platform=False):
             # mAP
             callbacks.run("on_train_epoch_end", epoch=epoch)
             ema.update_attr(model, include=["yaml", "nc", "hyp", "names", "stride", "class_weights"])
-            final_epoch = (epoch + 1 == epochs) or stopper.possible_stop
+            final_epoch = epoch + 1 == epochs or stopper.possible_stop or bool(run and run.stop)
             if not noval or final_epoch:  # Calculate mAP
                 results, maps, times = validate.run(
                     data_dict,
@@ -520,6 +522,7 @@ def train(hyp, opt, device, callbacks, *, log_platform=False):
                     torch.save(ckpt, w / f"epoch{epoch}.pt")
                 del ckpt
                 callbacks.run("on_model_save", last, epoch, final_epoch, best_fitness, fi)
+                stop |= bool(run and run.stop)  # Platform may respond while the checkpoint is being written
 
         if _broadcast_stop(stop):
             break  # must break all DDP ranks

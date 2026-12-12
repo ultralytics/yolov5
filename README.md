@@ -195,7 +195,7 @@ For detection training with `train.py`, `--project` sets the local output direct
 - [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) requires Python 3.11 or later. Set `ULTRALYTICS_API_KEY` and add `--platform-project yolov5-demo` to your training command to upload metrics, logs, and checkpoints. To resume logging, pass the same `--platform-project` again.
 - For [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases), run `pip install wandb` and `wandb login` before training. Set `WANDB_MODE=offline` to record a run locally or `WANDB_MODE=disabled` to skip W&B.
 
-See [all integrations](https://docs.ultralytics.com/integrations) for dataset labeling with [Roboflow](https://docs.ultralytics.com/integrations/roboflow) and deployment with [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino).
+For existing projects, see the [Comet](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration) and [ClearML](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration) integration guides. See [all integrations](https://docs.ultralytics.com/integrations) for dataset labeling with [Roboflow](https://docs.ultralytics.com/integrations/roboflow) and deployment with [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino).
 
 <a href="https://platform.ultralytics.com" target="_blank">
     <img width="100%" src="https://github.com/ultralytics/assets/raw/main/yolov8/banner-integrations.png" alt="Ultralytics active learning integrations">

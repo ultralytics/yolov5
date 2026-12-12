@@ -195,7 +195,7 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 - [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) 需要 Python 3.11 或更高版本。设置 `ULTRALYTICS_API_KEY` 环境变量，然后在训练命令中添加 `--platform-project yolov5-demo`，即可上传指标、日志和模型权重。要继续上传日志，请再次指定相同的 `--platform-project`。
 - [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases) 需要先运行 `pip install wandb` 和 `wandb login`。如需离线记录，请在训练前设置 `WANDB_MODE=offline`。
 
-有关 [Roboflow](https://docs.ultralytics.com/integrations/roboflow) 和 [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino) 等工具请参阅[集成指南](https://docs.ultralytics.com/integrations)。
+已有项目可查阅 [Comet](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration) 和 [ClearML](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration) 集成文档。有关 [Roboflow](https://docs.ultralytics.com/integrations/roboflow) 和 [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino) 等工具请参阅[集成指南](https://docs.ultralytics.com/integrations)。
 
 <a href="https://platform.ultralytics.com" target="_blank">
     <img width="100%" src="https://github.com/ultralytics/assets/raw/main/yolov8/banner-integrations.png" alt="Ultralytics 主动学习集成">
