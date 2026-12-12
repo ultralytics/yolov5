@@ -184,6 +184,9 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 - **[Transfer Learning with Frozen Layers](https://docs.ultralytics.com/yolov5/tutorials/transfer-learning-with-frozen-layers)**: Adapt pretrained models to new tasks efficiently using [transfer learning](https://www.ultralytics.com/glossary/transfer-learning).
 - **[Architecture Summary](https://docs.ultralytics.com/yolov5/tutorials/architecture-description)**: Understand the YOLOv5 model architecture.
 - **[Ultralytics Platform Training](https://platform.ultralytics.com)** 🚀 **RECOMMENDED**: Train and deploy YOLO models using Ultralytics Platform.
+- **[Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases)** tracks training metrics and compares model checkpoints.
+- **[ClearML Logging](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)** for projects using [ClearML](https://clear.ml/).
+- **[Comet Logging](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)** for projects using [Comet ML](https://www.comet.com/site/).
 - **[Neural Magic DeepSparse Integration](https://docs.ultralytics.com/yolov5/tutorials/neural-magic-pruning-quantization)**: Accelerate inference with DeepSparse.
 
 </details>
@@ -195,7 +198,7 @@ For detection training with `train.py`, `--project` sets the local output direct
 - [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) requires Python 3.11 or later. Set `ULTRALYTICS_API_KEY` and add `--platform-project yolov5-demo` to your training command to upload metrics, logs, and checkpoints. To resume logging, pass the same `--platform-project` again.
 - For [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases), run `pip install wandb` and `wandb login` before training. Set `WANDB_MODE=offline` to record a run locally or `WANDB_MODE=disabled` to skip W&B.
 
-For existing projects, see the [Comet](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration) and [ClearML](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration) integration guides. See [all integrations](https://docs.ultralytics.com/integrations) for dataset labeling with [Roboflow](https://docs.ultralytics.com/integrations/roboflow) and deployment with [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino).
+See [all integrations](https://docs.ultralytics.com/integrations) for dataset labeling with [Roboflow](https://docs.ultralytics.com/integrations/roboflow) and deployment with [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino).
 
 <a href="https://platform.ultralytics.com" target="_blank">
     <img width="100%" src="https://github.com/ultralytics/assets/raw/main/yolov8/banner-integrations.png" alt="Ultralytics active learning integrations">
