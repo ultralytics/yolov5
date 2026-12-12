@@ -185,8 +185,8 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 - **[Architecture Summary](https://docs.ultralytics.com/yolov5/tutorials/architecture-description)**: Understand the YOLOv5 model architecture.
 - **[Ultralytics Platform Training](https://platform.ultralytics.com)** 🚀 **RECOMMENDED**: Train and deploy YOLO models using Ultralytics Platform.
 - **[Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases)** tracks training metrics and compares model checkpoints.
-- **[ClearML Logging](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)** for projects using [ClearML](https://clear.ml/).
-- **[Comet Logging](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)** for projects using [Comet ML](https://www.comet.com/site/).
+- **[ClearML Logging](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)** explains how to track runs in existing [ClearML](https://clear.ml/) projects.
+- **[Comet Logging](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)** explains how to track runs in existing [Comet ML](https://www.comet.com/site/) projects.
 - **[Neural Magic DeepSparse Integration](https://docs.ultralytics.com/yolov5/tutorials/neural-magic-pruning-quantization)**: Accelerate inference with DeepSparse.
 
 </details>

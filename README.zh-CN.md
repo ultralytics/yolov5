@@ -185,8 +185,8 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 - **[架构摘要](https://docs.ultralytics.com/yolov5/tutorials/architecture-description)**：了解 YOLOv5 模型架构。
 - **[Ultralytics Platform 训练](https://platform.ultralytics.com)** 🚀 **推荐**：使用 Ultralytics Platform 训练和部署 YOLO 模型。
 - **[Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases)** 跟踪训练指标并比较模型检查点。
-- **[ClearML 日志记录](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)**适用于已有的 [ClearML](https://clear.ml/) 项目。
-- **[Comet 日志记录](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)**适用于已有的 [Comet ML](https://www.comet.com/site/) 项目。
+- **[ClearML 日志记录](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)** 适用于已有的 [ClearML](https://clear.ml/) 项目。
+- **[Comet 日志记录](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)** 适用于已有的 [Comet ML](https://www.comet.com/site/) 项目。
 - **[Neural Magic DeepSparse 集成](https://docs.ultralytics.com/yolov5/tutorials/neural-magic-pruning-quantization)**：使用 DeepSparse 加速推理。
 
 </details>
