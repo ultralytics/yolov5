@@ -5,11 +5,9 @@ import math
 import os
 import platform
 import warnings
-from contextlib import contextmanager
 from copy import deepcopy
 
 import torch
-import torch.distributed as dist
 from torch import nn
 from torch.nn.parallel import DistributedDataParallel as DDP
 
@@ -18,9 +16,7 @@ try:
 except ImportError:
     from torch.cuda.amp import GradScaler  # noqa: F401
 
-from ultralytics.utils.torch_utils import (  # noqa: F401
-    autocast as smart_amp_autocast,
-)
+from ultralytics.utils.torch_utils import autocast as smart_amp_autocast  # noqa: F401
 from ultralytics.utils.torch_utils import (  # noqa: F401
     copy_attr,
     initialize_weights,
@@ -28,7 +24,9 @@ from ultralytics.utils.torch_utils import (  # noqa: F401
     model_info,
     scale_img,
     time_sync,
+    torch_distributed_zero_first,
 )
+from ultralytics.utils.torch_utils import fuse_conv_and_bn as fuse_conv_and_bn_ultralytics
 
 from utils.general import LOGGER, check_version, colorstr, file_date, git_describe
 
@@ -97,18 +95,6 @@ def reshape_classifier_output(model, n=1000):
             i = len(types) - 1 - types[::-1].index(nn.Conv2d)  # last nn.Conv2d index
             if m[i].out_channels != n:
                 m[i] = nn.Conv2d(m[i].in_channels, n, m[i].kernel_size, m[i].stride, bias=m[i].bias is not None)
-
-
-@contextmanager
-def torch_distributed_zero_first(local_rank: int):
-    """Context manager ensuring ordered operations in distributed training by making all processes wait for the leading
-    process.
-    """
-    if local_rank not in [-1, 0]:
-        dist.barrier(device_ids=[local_rank])
-    yield
-    if local_rank == 0:
-        dist.barrier(device_ids=[0])
 
 
 def select_device(device="", batch_size=0, newline=True):
@@ -228,36 +214,8 @@ def prune(model, amount=0.3):
 
 
 def fuse_conv_and_bn(conv, bn):
-    """Fuses Conv2d and BatchNorm2d layers into a single Conv2d layer.
-
-    See https://tehnokv.com/posts/fusing-batchnorm-and-conv/.
-    """
-    fusedconv = (
-        nn.Conv2d(
-            conv.in_channels,
-            conv.out_channels,
-            kernel_size=conv.kernel_size,
-            stride=conv.stride,
-            padding=conv.padding,
-            dilation=conv.dilation,
-            groups=conv.groups,
-            bias=True,
-        )
-        .requires_grad_(False)
-        .to(conv.weight.device)
-    )
-
-    # Prepare filters
-    w_conv = conv.weight.clone().view(conv.out_channels, -1)
-    w_bn = torch.diag(bn.weight.div(torch.sqrt(bn.eps + bn.running_var)))
-    fusedconv.weight.copy_(torch.mm(w_bn, w_conv).view(fusedconv.weight.shape))
-
-    # Prepare spatial bias
-    b_conv = torch.zeros(conv.weight.size(0), device=conv.weight.device) if conv.bias is None else conv.bias
-    b_bn = bn.bias - bn.weight.mul(bn.running_mean).div(torch.sqrt(bn.running_var + bn.eps))
-    fusedconv.bias.copy_(torch.mm(w_bn, b_conv.reshape(-1, 1)).reshape(-1) + b_bn)
-
-    return fusedconv
+    """Fuse a copy because the Ultralytics helper updates the convolution in place."""
+    return fuse_conv_and_bn_ultralytics(deepcopy(conv), bn)
 
 
 def smart_optimizer(model, name="Adam", lr=0.001, momentum=0.9, decay=1e-5):

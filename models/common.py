@@ -35,6 +35,9 @@ except (ImportError, AssertionError):
     os.system("pip install -U ultralytics")
     import ultralytics
 
+from ultralytics.nn.modules.conv import Concat, DWConvTranspose2d, autopad  # noqa: F401
+from ultralytics.nn.modules.conv import Conv as UltralyticsConv
+from ultralytics.nn.modules.transformer import TransformerLayer
 from ultralytics.utils.plotting import Annotator, colors, save_one_box
 
 from utils import TryExcept
@@ -59,37 +62,10 @@ from utils.general import (
 from utils.torch_utils import copy_attr, smart_amp_autocast, smart_inference_mode
 
 
-def autopad(k, p=None, d=1):
-    """Pads kernel to 'same' output shape, adjusting for optional dilation; returns padding size.
+class Conv(UltralyticsConv):
+    """Keep YOLOv5 YAML activation overrides local to this model family."""
 
-    `k`: kernel, `p`: padding, `d`: dilation.
-    """
-    if d > 1:
-        k = d * (k - 1) + 1 if isinstance(k, int) else [d * (x - 1) + 1 for x in k]  # actual kernel-size
-    if p is None:
-        p = k // 2 if isinstance(k, int) else [x // 2 for x in k]  # auto-pad
-    return p
-
-
-class Conv(nn.Module):
-    """Applies a convolution, batch normalization, and activation function to an input tensor in a neural network."""
-
-    default_act = nn.SiLU()  # default activation
-
-    def __init__(self, c1, c2, k=1, s=1, p=None, g=1, d=1, act=True):
-        """Initializes a standard convolution layer with optional batch normalization and activation."""
-        super().__init__()
-        self.conv = nn.Conv2d(c1, c2, k, s, autopad(k, p, d), groups=g, dilation=d, bias=False)
-        self.bn = nn.BatchNorm2d(c2)
-        self.act = self.default_act if act is True else act if isinstance(act, nn.Module) else nn.Identity()
-
-    def forward(self, x):
-        """Applies a convolution followed by batch normalization and an activation function to the input tensor `x`."""
-        return self.act(self.bn(self.conv(x)))
-
-    def forward_fuse(self, x):
-        """Applies a fused convolution and activation function to the input tensor `x`."""
-        return self.act(self.conv(x))
+    default_act = nn.SiLU()
 
 
 class DWConv(Conv):
@@ -100,39 +76,6 @@ class DWConv(Conv):
         channels (c2), kernel size (k), stride (s), dilation (d), and activation flag (act).
         """
         super().__init__(c1, c2, k, s, g=math.gcd(c1, c2), d=d, act=act)
-
-
-class DWConvTranspose2d(nn.ConvTranspose2d):
-    """A depth-wise transpose convolutional layer for upsampling in neural networks, particularly in YOLOv5 models."""
-
-    def __init__(self, c1, c2, k=1, s=1, p1=0, p2=0):
-        """Initializes a depth-wise transpose convolutional layer for YOLOv5; args: input channels (c1), output channels
-        (c2), kernel size (k), stride (s), input padding (p1), output padding (p2).
-        """
-        super().__init__(c1, c2, k, s, p1, p2, groups=math.gcd(c1, c2))
-
-
-class TransformerLayer(nn.Module):
-    """Transformer layer with multihead attention and linear layers, optimized by removing LayerNorm."""
-
-    def __init__(self, c, num_heads):
-        """Initializes a transformer layer, sans LayerNorm for performance, with multihead attention and linear layers.
-
-        As described in https://arxiv.org/abs/2010.11929 (ViT).
-        """
-        super().__init__()
-        self.q = nn.Linear(c, c, bias=False)
-        self.k = nn.Linear(c, c, bias=False)
-        self.v = nn.Linear(c, c, bias=False)
-        self.ma = nn.MultiheadAttention(embed_dim=c, num_heads=num_heads)
-        self.fc1 = nn.Linear(c, c, bias=False)
-        self.fc2 = nn.Linear(c, c, bias=False)
-
-    def forward(self, x):
-        """Performs forward pass using MultiheadAttention and two linear transformations with residual connections."""
-        x = self.ma(self.q(x), self.k(x), self.v(x))[0] + x
-        x = self.fc2(self.fc1(x)) + x
-        return x
 
 
 class TransformerBlock(nn.Module):
@@ -438,19 +381,6 @@ class Expand(nn.Module):
         x = x.view(b, s, s, c // s**2, h, w)  # x(1,2,2,16,80,80)
         x = x.permute(0, 3, 4, 1, 5, 2).contiguous()  # x(1,16,80,2,80,2)
         return x.view(b, c // s**2, h * s, w * s)  # x(1,16,160,160)
-
-
-class Concat(nn.Module):
-    """Concatenates tensors along a specified dimension for efficient tensor manipulation in neural networks."""
-
-    def __init__(self, dimension=1):
-        """Initializes a Concat module to concatenate tensors along a specified dimension."""
-        super().__init__()
-        self.d = dimension
-
-    def forward(self, x):
-        """Concatenates a list of tensors along a specified dims; `x` is a list of tensors, `dimension` is an int."""
-        return torch.cat(x, self.d)
 
 
 class DetectMultiBackend(nn.Module):
