@@ -42,7 +42,7 @@ python train.py --imgsz 64 --batch 32 --weights yolov5n.pt --cfg yolov5n.yaml --
 - Model build from YAML → `models/yolo.py` (`models/*.yaml`, P6 and variants in `models/hub/`, `models/segment/`); layers, `DetectMultiBackend`, `AutoShape`/`Detections` → `models/common.py`; checkpoint loading → `models/experimental.py` `attempt_load`.
 - PyTorch Hub entry points → `hubconf.py`; weight downloads (GitHub `v7.0` release assets) → `utils/downloads.py` `attempt_download`.
 - Loggers (CSV, TensorBoard, Ultralytics Platform, W&B, ClearML, Comet) → `utils/loggers/__init__.py` and `utils/loggers/<name>/`.
-- Docker images (`latest`, `latest-cpu`, `latest-arm64`, pushed on every `master` push) → `.github/workflows/docker.yml`, `utils/docker/`.
+- Docker images (`latest`, `latest-cpu`, `latest-arm64`, pushed on `master` pushes to `ultralytics/yolov5` only) → `.github/workflows/docker.yml`, `utils/docker/`.
 
 ## Conventions
 
