@@ -1,7 +1,5 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository. CLAUDE.md is a symlink to this file.
-
 ## Core Principles (CRITICAL)
 
 **Less is more. The simplest solution is the best solution.** The action hierarchy for every change: **Delete > Replace > Add**.
@@ -29,28 +27,30 @@ After opening a PR:
 ## Commands
 
 ```bash
-uv pip install -r requirements.txt                                                                    # install (CI adds --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match)
-uv pip install pytest pytest-cov                                                                      # test dependencies (the "dev" extra in pyproject.toml)
-python -m pytest tests/                                                                               # run all tests (python -m puts the repo root on sys.path; bare pytest fails imports)
-python -m pytest tests/ -m "not network"                                                              # skip tests that hit the live network
-python -m pytest tests/test_invariant_export.py::test_export_edgetpu_no_shell_true                    # run one test
-python -m pytest tests/ --cov                                                                         # coverage (local convention only; CI runs no pytest or coverage)
-ruff format . && ruff check --fix .                                                                   # format + lint (line-length 120 from pyproject.toml [tool.ruff])
-python train.py --imgsz 64 --batch 32 --weights yolov5n.pt --cfg yolov5n.yaml --epochs 1 --device cpu # CI-style smoke train
+uv pip install -r requirements.txt pytest flask                                                       # CI adds --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match; flask is only for tests/test_flask_rest_api.py
+python -m pytest tests/ -m "not network"                                                              # python -m puts the repo root on sys.path; bare `pytest` fails with "No module named 'utils'"
+python -m pytest tests/test_invariant_export.py::test_export_edgetpu_no_shell_true                    # one test
+python train.py --imgsz 64 --batch 32 --weights yolov5n.pt --cfg yolov5n.yaml --epochs 1 --device cpu # CI smoke train
 ```
 
-- CI (`.github/workflows/ci-testing.yml`) runs end-to-end train/val/detect/export smoke scripts and `benchmarks.py` — not pytest — on push/PR to `master` plus a daily cron.
-- Tests matrix: ubuntu-latest, windows-latest, macos-latest on latest Python 3.x, plus ubuntu on Python 3.8 with torch 1.8.0 (repo floors: `requires-python >=3.8`, `torch>=1.8.0`); the Benchmarks job is pinned to Python 3.11.
+- CI (`.github/workflows/ci-testing.yml`) runs no pytest: it runs train/val/detect/predict/export smoke commands for detect, segment and classify plus `hubconf.py` and `torch.hub.load('.', 'custom', ...)`, on push/PR to `master` and daily.
+- CI matrix: Python 3.15 on Ubuntu, Windows and macOS, plus Ubuntu Python 3.8 with `torch==1.8.0 torchvision==0.9.0`; the Benchmarks job (`benchmarks.py` with `--hard-fail` mAP floors) runs on Python 3.12. Code must work on Python 3.8 and torch 1.8.
 
-## Architecture
+## Where to look
 
-YOLOv5 is run from a repo clone, not as an installed package: `pyproject.toml` carries packaging metadata (static version 7.0.0) but there is no PyPI publish workflow, and pretrained weights download from the GitHub v7.0 release. Each task has a script triad — root `train.py`/`val.py`/`detect.py` for detection, mirrored in `segment/` and `classify/` (which use `predict.py` instead of `detect.py`) — with shared `export.py` (all export formats) and `benchmarks.py` (export + val across formats). `models/yolo.py` builds DetectionModel and SegmentationModel from YAML configs (`models/*.yaml`; P6 and experimental variants in `models/hub/`, segmentation in `models/segment/`), while ClassificationModel only wraps an existing detection model (its YAML construction is an unimplemented placeholder); `models/common.py` holds the layer zoo and `DetectMultiBackend` for multi-format inference, and `hubconf.py` is the PyTorch Hub entry point. `utils/` provides dataloaders, general helpers, torch utilities, and `utils/loggers/` (Comet, ClearML, W&B, TensorBoard). The repo depends on the `ultralytics` pip package for some utilities (e.g. `ultralytics.utils.patches.torch_load`). Publishing: `docker.yml` builds and pushes `ultralytics/yolov5` Docker Hub images (`latest`, `latest-cpu`, `latest-arm64` from `utils/docker/`) on every push to `master`, gated to the `ultralytics/yolov5` repository; `format.yml` (Ultralytics Actions) auto-formats, labels, and summarizes PRs by pushing commits to the PR branch.
+- Detection scripts → `train.py`, `val.py`, `detect.py`; segmentation and classification → `segment/` and `classify/` (`predict.py` instead of `detect.py`); all export formats → `export.py`; export + val across formats → `benchmarks.py`.
+- Model build from YAML → `models/yolo.py` (`models/*.yaml`, P6 and variants in `models/hub/`, `models/segment/`); layers, `DetectMultiBackend`, `AutoShape`/`Detections` → `models/common.py`; checkpoint loading → `models/experimental.py` `attempt_load`.
+- PyTorch Hub entry points → `hubconf.py`; weight downloads (GitHub `v7.0` release assets) → `utils/downloads.py` `attempt_download`.
+- Loggers (CSV, TensorBoard, Ultralytics Platform, W&B, ClearML, Comet) → `utils/loggers/__init__.py` and `utils/loggers/<name>/`.
+- Docker images (`latest`, `latest-cpu`, `latest-arm64`, pushed on every `master` push) → `.github/workflows/docker.yml`, `utils/docker/`.
 
 ## Conventions
 
-- Source files carry the `# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license` header as the first line (after the shebang in shell scripts) — Ultralytics Actions adds these headers automatically, so don't add or revert them manually.
-- Google-style docstrings for larger classes and functions; a single-line docstring is fine for small functions and methods (docformatter wraps at 120, config in `pyproject.toml`).
-- Formatting is enforced on PRs by Ultralytics Actions: Ruff + docformatter for Python, Prettier for YAML/JSON/Markdown, codespell (ignore list in `pyproject.toml [tool.codespell]`).
-- Tests live in `tests/` as plain pytest; tests marked `@pytest.mark.network` hit the live network — deselect with `-m "not network"` when offline.
-- The default branch is `master`, not `main`.
-- No automated version bumps or releases: the version in `pyproject.toml` is fixed at 7.0.0 and releases are hand-cut GitHub tags with attached weights.
+- Run from a repo clone: `pyproject.toml` pins version `7.0.0` and nothing publishes to PyPI, so don't bump it. The default branch is `master`.
+- Many helpers come from the `ultralytics` pip package (`ultralytics>=8.4.233` in `requirements.txt` and `pyproject.toml`); prefer reusing them over re-adding local copies, and only use APIs that exist at that floor.
+
+## Pitfalls
+
+- Official `.pt` checkpoints pickle the full model, so every class they reference must stay importable from `models.common`, `models.yolo` and `models.experimental` under its current name (e.g. the `Concat` re-export with `# noqa: F401` in `models/common.py`). Don't flag those "unused" imports.
+- `hubconf.py` function names and signatures (`custom`, `yolov5n` … `yolov5x6`) are public `torch.hub.load` API.
+- Env is read at import time: `RANK`/`LOCAL_RANK`/`WORLD_SIZE` (`train.py`, `utils/torch_utils.py`), `YOLOv5_DATASETS_DIR`, `YOLOv5_AUTOINSTALL` (`utils/general.py`), `COMET_*` (`utils/loggers/comet/__init__.py`).
