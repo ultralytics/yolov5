@@ -471,7 +471,6 @@ class LoadImagesAndLabels(Dataset):
     """Loads images and their corresponding labels for training and validation in YOLOv5."""
 
     cache_version = 0.6  # dataset labels *.cache version
-    rand_interp_methods = [cv2.INTER_NEAREST, cv2.INTER_LINEAR, cv2.INTER_CUBIC, cv2.INTER_AREA, cv2.INTER_LANCZOS4]
 
     def __init__(
         self,
@@ -532,7 +531,8 @@ class LoadImagesAndLabels(Dataset):
             assert cache["version"] == self.cache_version  # matches current version
             assert cache["hash"] == get_hash(self.label_files + self.im_files)  # identical hash
         except Exception:
-            cache, exists = self.cache_labels(cache_path, prefix), False  # run cache ops
+            LOGGER.debug(f"{prefix}Rebuilding label cache {cache_path}", exc_info=True)
+            cache, exists = self.cache_labels(cache_path, prefix), False
 
         # Display cache
         nf, nm, ne, nc, n = cache.pop("results")  # found, missing, empty, corrupt, total
@@ -686,8 +686,8 @@ class LoadImagesAndLabels(Dataset):
             np.save(path, x)  # save cache for next time
             path.with_suffix(".cache.npy").rename(path)  # remove .npy suffix
             LOGGER.info(f"{prefix}New cache created: {path}")
-        except Exception as e:
-            LOGGER.warning(f"{prefix}Cache directory {path.parent} is not writeable: {e}")  # not writeable
+        except OSError as e:
+            LOGGER.warning(f"{prefix}Unable to save cache {path}: {e}")
         return x
 
     def __len__(self):
@@ -941,6 +941,7 @@ def verify_image_label(args):
             lb = np.zeros((0, 5), dtype=np.float32)
         return im_file, lb, shape, segments, nm, nf, ne, nc, msg
     except Exception as e:
+        LOGGER.debug(f"{prefix}Failed to verify {im_file} and {lb_file}", exc_info=True)
         nc = 1
         msg = f"{prefix}WARNING ⚠️ {im_file}: ignoring corrupt image/label: {e}"
         return [None, None, None, None, nm, nf, ne, nc, msg]

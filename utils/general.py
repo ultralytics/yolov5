@@ -171,10 +171,11 @@ def git_describe(path=ROOT):
 
     Example output is 'v5.0-5-g3e25f1e'. See https://git-scm.com/docs/git-describe.
     """
+    if not (Path(path) / ".git").exists():
+        return ""
     try:
-        assert (Path(path) / ".git").exists()  # dir in a clone, file in a worktree or submodule
-        return check_output(f"git -C {path} describe --tags --long --always", shell=True).decode()[:-1]
-    except Exception:
+        return check_output(["git", "describe", "--tags", "--long", "--always"], cwd=path, encoding="utf-8").strip()
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
         return ""
 
 
@@ -251,7 +252,7 @@ def check_imshow(warn=False):
         cv2.destroyAllWindows()
         cv2.waitKey(1)
         return True
-    except Exception as e:
+    except (AssertionError, cv2.error) as e:
         if warn:
             LOGGER.warning(f"Environment does not support cv2.imshow() or PIL Image.show()\n{e}")
         return False
@@ -387,6 +388,7 @@ def check_amp(model):
         LOGGER.info(f"{prefix}checks passed ✅")
         return True
     except Exception:
+        LOGGER.debug("AMP comparison failed", exc_info=True)
         help_url = "https://github.com/ultralytics/yolov5/issues/7908"
         LOGGER.warning(f"{prefix}checks failed, disabling Automatic Mixed Precision. See {help_url}")
         return False

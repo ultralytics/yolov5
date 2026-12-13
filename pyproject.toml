@@ -119,6 +119,9 @@ norecursedirs = [".git", "dist", "build"]
 [tool.ruff]
 line-length = 120
 
+[tool.ruff.lint]
+logger-objects = ["ultralytics.utils.LOGGER", "utils.general.LOGGER"]
+
 [tool.ruff.lint.per-file-ignores]
 "benchmarks.py" = ["E402"]
 "classify/*.py" = ["E402"]

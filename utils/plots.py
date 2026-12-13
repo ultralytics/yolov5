@@ -297,7 +297,7 @@ def plot_results(file="path/to/results.csv", dir=""):
                 ax[i].set_title(s[j], fontsize=12)
                 # if j in [8, 9, 10]:  # share train and val loss y axes
                 #     ax[i].get_shared_y_axes().join(ax[i], ax[i - 5])
-        except Exception as e:
+        except (OSError, ValueError, IndexError, TypeError) as e:
             LOGGER.info(f"Warning: Plotting error for {f}: {e}")
     ax[1].legend()
     fig.savefig(save_dir / "results.png", dpi=200)

@@ -47,6 +47,7 @@ TensorFlow.js:
 import argparse
 import contextlib
 import json
+import logging
 import os
 import platform
 import re
@@ -215,7 +216,7 @@ def try_export(inner_func):
             LOGGER.info(f"{prefix} export success ✅ {dt.t:.1f}s, saved as {f} ({file_size(f):.1f} MB)")
             return f, model
         except Exception as e:
-            LOGGER.info(f"{prefix} export failure ❌ {dt.t:.1f}s: {e}")
+            LOGGER.info(f"{prefix} export failure ❌ {dt.t:.1f}s: {e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
             return None, None
 
     return outer_func
@@ -370,7 +371,7 @@ def export_onnx(model, im, file, opset, dynamic, simplify, prefix=colorstr("ONNX
             model_onnx = onnxslim.slim(model_onnx)
             onnx.save(model_onnx, f)
         except Exception as e:
-            LOGGER.info(f"{prefix} simplifier failure: {e}")
+            LOGGER.info(f"{prefix} simplifier failure: {e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
     return f, model_onnx
 
 
@@ -625,7 +626,7 @@ def export_engine(
     assert im.device.type != "cpu", "export running on CPU but must be on GPU, i.e. `python export.py --device 0`"
     try:
         import tensorrt as trt
-    except Exception:
+    except ImportError:
         if platform.system() == "Linux":
             check_requirements("tensorrt")
         import tensorrt as trt
@@ -744,7 +745,7 @@ def export_saved_model(
     # YOLOv5 TensorFlow SavedModel export
     try:
         import tensorflow as tf
-    except Exception:
+    except ImportError:
         check_requirements(f"tensorflow{'' if torch.cuda.is_available() else '-macos' if MACOS else '-cpu'}<=2.15.1")
 
         import tensorflow as tf

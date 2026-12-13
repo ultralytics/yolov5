@@ -22,6 +22,7 @@ Usage - formats:
 import argparse
 import glob
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -380,7 +381,7 @@ def run(
             eval.summarize()
             map, map50 = eval.stats[:2]  # update results (mAP50-95, mAP50)
         except Exception as e:
-            LOGGER.info(f"pycocotools unable to run: {e}")
+            LOGGER.info(f"pycocotools unable to run: {e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
 
     # Return results
     model.float()  # for training

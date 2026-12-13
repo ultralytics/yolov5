@@ -483,8 +483,8 @@ if __name__ == "__main__":
         for cfg in Path(ROOT / "models").rglob("yolo*.yaml"):
             try:
                 _ = Model(cfg)
-            except Exception as e:
-                LOGGER.error(f"in {cfg}: {e}")
+            except Exception:
+                LOGGER.exception(f"Failed to build {cfg}")
 
     else:  # report fused model summary
         model.fuse()

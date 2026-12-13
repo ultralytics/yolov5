@@ -26,6 +26,7 @@ Usage:
 """
 
 import argparse
+import logging
 import platform
 import sys
 import time
@@ -130,7 +131,7 @@ def run(
         except Exception as e:
             if hard_fail:
                 assert type(e) is AssertionError, f"Benchmark --hard-fail for {name}: {e}"
-            LOGGER.warning(f"Benchmark failure for {name}: {e}")
+            LOGGER.warning(f"Benchmark failure for {name}: {e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
             y.append([name, None, None, None])  # mAP, t_inference
         if pt_only and i == 0:
             break  # break after PyTorch
