@@ -4,6 +4,7 @@
 import logging
 import subprocess
 import urllib
+from http.client import HTTPException
 from pathlib import Path
 
 import requests
@@ -52,42 +53,34 @@ def curl_download(url, filename, *, silent: bool = False) -> bool:
 
 
 def safe_download(file, url, url2=None, min_bytes=1e0, error_msg=""):
-    """Downloads a file from a URL (or alternate URL) to a specified path if file is above a minimum size.
+    """Downloads a file from a URL (or alternate URL) to a specified path if file is at least the minimum size.
 
     Removes incomplete downloads.
     """
     from utils.general import LOGGER
 
     file = Path(file)
-    assert_msg = f"Downloaded file '{file}' does not exist or size is < min_bytes={min_bytes}"
+    size_error = f"Downloaded file '{file}' does not exist or size is < min_bytes={min_bytes}"
     try:  # url1
         LOGGER.info(f"Downloading {url} to {file}...")
         torch.hub.download_url_to_file(url, str(file), progress=LOGGER.level <= logging.INFO)
-        assert file.exists() and file.stat().st_size > min_bytes, assert_msg  # check
-    except Exception as e:  # url2
-        if file.exists():
-            file.unlink()  # remove partial downloads
+        if file.stat().st_size < min_bytes:
+            raise OSError(size_error)
+    except (OSError, HTTPException, ValueError, RuntimeError) as e:  # url2
+        file.unlink(missing_ok=True)  # remove partial downloads
         LOGGER.warning(f"{e}\nRe-attempting {url2 or url} to {file}...")
         # curl download, retry and resume on fail
         curl_download(url2 or url, file)
     finally:
         if not file.exists() or file.stat().st_size < min_bytes:  # check
-            if file.exists():
-                file.unlink()  # remove partial downloads
-            LOGGER.error(f"{assert_msg}\n{error_msg}")
+            file.unlink(missing_ok=True)  # remove partial downloads
+            LOGGER.error(f"{size_error}\n{error_msg}")
         LOGGER.info("")
 
 
 def attempt_download(file, repo="ultralytics/yolov5", release="v7.0"):
     """Download a file from GitHub release assets or via direct URL if not found locally."""
     from utils.general import LOGGER, url2file
-
-    def github_assets(repository, version="latest"):
-        """Fetches GitHub repository release tag and asset names using the GitHub API."""
-        if version != "latest":
-            version = f"tags/{version}"  # i.e. tags/v7.0
-        response = requests.get(f"https://api.github.com/repos/{repository}/releases/{version}").json()  # github api
-        return response["tag_name"], [x["name"] for x in response["assets"]]  # tag, assets
 
     file = Path(str(file).strip().replace("'", ""))
     if not file.exists():
@@ -104,16 +97,20 @@ def attempt_download(file, repo="ultralytics/yolov5", release="v7.0"):
 
         # GitHub assets
         assets = [f"yolov5{size}{suffix}.pt" for size in "nsmlx" for suffix in ("", "6", "-cls", "-seg")]  # default
-        try:
-            tag, assets = github_assets(repo, release)
-        except Exception:
+        versions = ("latest",) if release == "latest" else (f"tags/{release}", "latest")
+        for version in versions:
             try:
-                tag, assets = github_assets(repo)  # latest release
-            except Exception:
-                try:
-                    tag = subprocess.check_output("git tag", shell=True, stderr=subprocess.STDOUT).decode().split()[-1]
-                except Exception:
-                    tag = release
+                response = requests.get(f"https://api.github.com/repos/{repo}/releases/{version}", timeout=10).json()
+                tag, assets = response["tag_name"], [x["name"] for x in response["assets"]]
+                break
+            except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+                LOGGER.debug(f"Could not read {repo} release {version}: {e}")
+        else:
+            try:
+                tags = subprocess.check_output(["git", "tag"], stderr=subprocess.DEVNULL, encoding="utf-8").split()
+                tag = tags[-1] if tags else release
+            except (OSError, subprocess.CalledProcessError, UnicodeError):
+                tag = release
 
         if name in assets:
             file.parent.mkdir(parents=True, exist_ok=True)  # make parent dir (if required)

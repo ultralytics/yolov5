@@ -84,6 +84,7 @@ def _create(name, pretrained=True, channels=3, classes=80, autoshape=True, verbo
                     else:
                         model = AutoShape(model)  # for file/URI/PIL/cv2/np inputs and NMS
             except Exception:
+                LOGGER.debug("Retrying with an unfused PyTorch model", exc_info=True)
                 model = attempt_load(path, device=device, fuse=False)  # arbitrary model
         else:
             cfg = next(iter((Path(__file__).parent / "models").rglob(f"{path.stem}.yaml")))  # model.yaml path

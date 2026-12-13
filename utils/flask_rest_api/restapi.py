@@ -53,6 +53,7 @@ def predict(model):
         with Image.open(io.BytesIO(im_bytes)) as im:
             im.verify()
     except Exception:
+        app.logger.debug("Image verification failed", exc_info=True)
         return {"error": "Invalid image file"}, 400
     im = Image.open(io.BytesIO(im_bytes))
 

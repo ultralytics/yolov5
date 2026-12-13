@@ -50,8 +50,8 @@ def autobatch(model, imgsz=640, fraction=0.8, batch_size=16):
     try:
         img = [torch.empty(b, 3, imgsz, imgsz) for b in batch_sizes]
         results = profile(img, model, n=3, device=device)
-    except Exception as e:
-        LOGGER.warning(f"{prefix}{e}")
+    except (RuntimeError, MemoryError) as e:
+        LOGGER.warning(f"{prefix}profiling failed, using batch-size {batch_size}: {e}")
         return batch_size
 
     # Fit a solution

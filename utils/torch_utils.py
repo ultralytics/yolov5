@@ -1,6 +1,7 @@
 # Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 """PyTorch utils."""
 
+import logging
 import math
 import os
 import platform
@@ -161,6 +162,7 @@ def profile(input, ops, n=10, device=None):
             try:
                 flops = thop.profile(m, inputs=(x,), verbose=False)[0] / 1e9 * 2  # GFLOPs
             except Exception:
+                LOGGER.debug("FLOP profiling failed", exc_info=True)
                 flops = 0
 
             try:
@@ -172,7 +174,7 @@ def profile(input, ops, n=10, device=None):
                         _ = (sum(yi.sum() for yi in y) if isinstance(y, list) else y).sum().backward()
                         t[2] = time_sync()
                     except Exception:  # no backward method
-                        # print(e)  # for debug
+                        LOGGER.debug("Backward profiling failed", exc_info=True)
                         t[2] = float("nan")
                     tf += (t[1] - t[0]) * 1000 / n  # ms per op forward
                     tb += (t[2] - t[1]) * 1000 / n  # ms per op backward
@@ -182,7 +184,7 @@ def profile(input, ops, n=10, device=None):
                 LOGGER.info(f"{p:12}{flops:12.4g}{mem:>14.3f}{tf:14.4g}{tb:14.4g}{s_in!s:>24s}{s_out!s:>24s}")
                 results.append([p, flops, mem, tf, tb, s_in, s_out])
             except Exception as e:
-                LOGGER.warning(e)
+                LOGGER.warning(e, exc_info=LOGGER.isEnabledFor(logging.DEBUG))
                 results.append(None)
             torch.cuda.empty_cache()
     return results
