@@ -1,7 +1,7 @@
 <div align="center">
   <p>
-    <a href="https://www.ultralytics.com/yolo/yolo27?utm_source=github&utm_medium=social&utm_campaign=yolo27-launch-2026&utm_content=banner" target="_blank">
-      <img width="100%" src="https://raw.githubusercontent.com/ultralytics/assets/main/yolov8/banner-yolov8.png" alt="Ultralytics YOLO 横幅"></a>
+    <a href="https://www.ultralytics.com/vlm?utm_source=github&utm_medium=referral&utm_campaign=vlm-launch&utm_content=banner" target="_blank">
+      <img width="100%" src="https://raw.githubusercontent.com/ultralytics/assets/main/yolov8/banner-yolov8.png" alt="Ultralytics VLM 横幅"></a>
   </p>
 
 [中文](https://docs.ultralytics.com/zh) | [한국어](https://docs.ultralytics.com/ko) | [日本語](https://docs.ultralytics.com/ja) | [Русский](https://docs.ultralytics.com/ru) | [Deutsch](https://docs.ultralytics.com/de) | [Français](https://docs.ultralytics.com/fr) | [Español](https://docs.ultralytics.com/es) | [Português](https://docs.ultralytics.com/pt) | [Türkçe](https://docs.ultralytics.com/tr) | [Tiếng Việt](https://docs.ultralytics.com/vi) | [العربية](https://docs.ultralytics.com/ar)
@@ -184,15 +184,21 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 - **[使用冻结层的迁移学习](https://docs.ultralytics.com/yolov5/tutorials/transfer-learning-with-frozen-layers)**：使用[迁移学习](https://www.ultralytics.com/glossary/transfer-learning)高效地将预训练模型应用于新任务。
 - **[架构摘要](https://docs.ultralytics.com/yolov5/tutorials/architecture-description)**：了解 YOLOv5 模型架构。
 - **[Ultralytics Platform 训练](https://platform.ultralytics.com)** 🚀 **推荐**：使用 Ultralytics Platform 训练和部署 YOLO 模型。
-- **[ClearML 日志记录](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)**：与 [ClearML](https://clear.ml/) 集成以进行实验跟踪。
+- **[Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases)** 跟踪训练指标并比较模型检查点。
+- **[ClearML 日志记录](https://docs.ultralytics.com/yolov5/tutorials/clearml-logging-integration)** 适用于已有的 [ClearML](https://clear.ml/) 项目。
+- **[Comet 日志记录](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)** 适用于已有的 [Comet ML](https://www.comet.com/site/) 项目。
 - **[Neural Magic DeepSparse 集成](https://docs.ultralytics.com/yolov5/tutorials/neural-magic-pruning-quantization)**：使用 DeepSparse 加速推理。
-- **[Comet 日志记录](https://docs.ultralytics.com/yolov5/tutorials/comet-logging-integration)**：使用 [Comet ML](https://www.comet.com/site/) 记录实验。
 
 </details>
 
 ## 🧩 集成
 
-我们与领先 AI 平台的关键集成扩展了 Ultralytics 产品的功能，增强了诸如数据集标注、训练、可视化和模型管理等任务。了解 Ultralytics 如何与 [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases)、[Comet ML](https://docs.ultralytics.com/integrations/comet)、[Roboflow](https://docs.ultralytics.com/integrations/roboflow) 和 [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino) 等合作伙伴协作，优化您的 AI 工作流程。在 [Ultralytics 集成](https://docs.ultralytics.com/integrations) 探索更多信息。
+使用 `train.py` 训练目标检测模型时，`--project` 指定本地输出目录。若要比较多次训练的结果，可以使用以下工具。
+
+- [Ultralytics Platform](https://docs.ultralytics.com/platform/train/cloud-training#remote-training) 需要 Python 3.11 或更高版本。设置 `ULTRALYTICS_API_KEY` 环境变量，然后在训练命令中添加 `--platform-project yolov5-demo`，即可上传指标、日志和模型权重。要继续上传日志，请再次指定相同的 `--platform-project`。
+- [Weights & Biases](https://docs.ultralytics.com/integrations/weights-biases) 需要先运行 `pip install wandb` 和 `wandb login`。训练前可设置 `WANDB_MODE=offline` 在本地记录，或设置 `WANDB_MODE=disabled` 跳过 W&B。
+
+有关 [Roboflow](https://docs.ultralytics.com/integrations/roboflow) 和 [Intel OpenVINO](https://docs.ultralytics.com/integrations/openvino) 等工具请参阅[集成指南](https://docs.ultralytics.com/integrations)。
 
 <a href="https://platform.ultralytics.com" target="_blank">
     <img width="100%" src="https://github.com/ultralytics/assets/raw/main/yolov8/banner-integrations.png" alt="Ultralytics 主动学习集成">

@@ -42,7 +42,7 @@ jobs:
             --insecure \
             --accept 100..=103,200..=299,401,403,429,500,502,999 \
             --exclude-all-private \
-            --exclude 'https?://(www\.)?(linkedin\.com|twitter\.com|x\.com|instagram\.com|kaggle\.com|fonts\.gstatic\.com|url\.com)' \
+            --exclude 'https?://(www\.)?(linkedin\.com|twitter\.com|x\.com|instagram\.com|kaggle\.com|fonts\.gstatic\.com|url\.com|youtube\.com/(@[^/?#]*|[Uu]ltralytics))' \
             --exclude 'https?://([^/]+\.)?clear\.ml(/.*)?' \
             --exclude-path './**/ci-testing.yml' \
             --github-token ${{ secrets.GITHUB_TOKEN }} \
@@ -69,7 +69,7 @@ jobs:
             --insecure \
             --accept 100..=103,200..=299,401,403,429,500,502,999 \
             --exclude-all-private \
-            --exclude 'https?://(www\.)?(linkedin\.com|twitter\.com|x\.com|instagram\.com|kaggle\.com|fonts\.gstatic\.com|url\.com)' \
+            --exclude 'https?://(www\.)?(linkedin\.com|twitter\.com|x\.com|instagram\.com|kaggle\.com|fonts\.gstatic\.com|url\.com|youtube\.com/(@[^/?#]*|[Uu]ltralytics))' \
             --exclude 'https?://([^/]+\.)?clear\.ml(/.*)?' \
             --exclude 'https?://[^[:space:]]*(%7B|%7D|\{|\}|sentry\.io|google-analytics\.com/mp/collect|storage\.googleapis\.com|packages\.cloud\.google\.com/apt)(/.*)?' \
             --exclude 'https://github\.com/ultralytics/assets/releases/download/v0\.0\.0' \

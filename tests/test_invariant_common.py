@@ -43,18 +43,15 @@ def test_ssrf_redirect_target_is_validated(monkeypatch):
     """Redirects must not bypass URL validation."""
     calls = []
 
-    class RedirectResponse:
-        is_redirect = True
-        headers = {"location": "http://169.254.169.254/latest/meta-data/"}
-        url = "https://example.com/image.jpg"
-
-        def close(self):
-            pass
-
     class FakeSession:
         def get(self, url, **kwargs):
             assert kwargs["allow_redirects"] is False
-            return RedirectResponse()
+            return SimpleNamespace(
+                is_redirect=True,
+                headers={"location": "http://169.254.169.254/latest/meta-data/"},
+                url=url,
+                close=lambda: None,
+            )
 
     def fake_validate(url):
         calls.append(url)

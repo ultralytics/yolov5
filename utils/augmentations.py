@@ -1,6 +1,7 @@
 # Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 """Image augmentation functions."""
 
+import logging
 import math
 import random
 
@@ -8,12 +9,15 @@ import cv2
 import numpy as np
 import torch
 import torchvision.transforms as T
+from ultralytics.data.augment import RandomPerspective
 from ultralytics.utils.metrics import bbox_ioa
 
 from utils.general import LOGGER, check_version, colorstr, resample_segments, segment2box
 
 IMAGENET_MEAN = 0.485, 0.456, 0.406  # RGB mean
 IMAGENET_STD = 0.229, 0.224, 0.225  # RGB standard deviation
+
+box_candidates = RandomPerspective.box_candidates
 
 
 class Albumentations:
@@ -49,7 +53,7 @@ class Albumentations:
         except ImportError:  # package not installed, skip
             pass
         except Exception as e:
-            LOGGER.info(f"{prefix}{e}")
+            LOGGER.info(f"{prefix}{e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
 
     def __call__(self, im, labels, p=1.0):
         """Applies transformations to an image and labels with probability `p`, returning updated image and labels."""
@@ -233,18 +237,6 @@ def mixup(im, labels, im2, labels2):
     return im, labels
 
 
-def box_candidates(box1, box2, wh_thr=2, ar_thr=100, area_thr=0.1, eps=1e-16):
-    """Filters bounding box candidates by minimum width-height threshold `wh_thr` (pixels), aspect ratio threshold
-    `ar_thr`, and area ratio threshold `area_thr`.
-
-    box1(4,n) is before augmentation, box2(4,n) is after augmentation.
-    """
-    w1, h1 = box1[2] - box1[0], box1[3] - box1[1]
-    w2, h2 = box2[2] - box2[0], box2[3] - box2[1]
-    ar = np.maximum(w2 / (h2 + eps), h2 / (w2 + eps))  # aspect ratio
-    return (w2 > wh_thr) & (h2 > wh_thr) & (w2 * h2 / (w1 * h1 + eps) > area_thr) & (ar < ar_thr)  # candidates
-
-
 def classify_albumentations(
     augment=True,
     size=224,
@@ -291,7 +283,7 @@ def classify_albumentations(
     except ImportError:  # package not installed, skip
         LOGGER.warning(f"{prefix}not found, install with `pip install albumentations` (recommended)")
     except Exception as e:
-        LOGGER.info(f"{prefix}{e}")
+        LOGGER.info(f"{prefix}{e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
 
 
 def classify_transforms(size=224):

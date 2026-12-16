@@ -13,7 +13,7 @@ DETECTION_PATH = DETECTION_URL.replace("<model>", MODEL_NAME)
 
 class DummyResults:
     class _Pandas:
-        xyxy = [type("DummyDf", (), {"to_json": lambda self, orient: "[]"})()]
+        xyxy = (type("DummyDf", (), {"to_json": lambda self, orient: "[]"})(),)
 
     def pandas(self):
         return self._Pandas()

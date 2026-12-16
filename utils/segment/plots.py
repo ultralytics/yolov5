@@ -143,7 +143,7 @@ def plot_results_with_masks(file="path/to/results.csv", dir="", best=True):
                     # last
                     ax[i].scatter(x[-1], y[-1], color="r", label="last", marker="*", linewidth=3)
                     ax[i].set_title(s[j] + f"\n{round(y[-1], 5)}")
-        except Exception as e:
+        except (OSError, ValueError, IndexError, TypeError) as e:
             LOGGER.warning(f"Plotting error for {f}: {e}")
     ax[1].legend()
     fig.savefig(save_dir / "results.png", dpi=200)

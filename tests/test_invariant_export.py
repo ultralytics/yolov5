@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -37,71 +37,18 @@ def test_shell_injection_via_model_path(malicious_path):
     )
 
 
-def test_export_edgetpu_no_shell_true():
-    """Invariant: export_edgetpu() must never call subprocess.run with shell=True."""
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if repo_root not in sys.path:
-        sys.path.insert(0, repo_root)
+@pytest.mark.parametrize("compiler_present", [True, False])
+def test_export_edgetpu_no_shell_true(compiler_present):
+    """Check that the compiler and optional installer run without a shell."""
+    import export
 
-    # Stub out heavy ML dependencies so export.py can be imported
-    heavy_mods = [
-        "torch",
-        "torch.nn",
-        "torch.utils",
-        "torch.utils.mobile_optimizer",
-        "pandas",
-        "ultralytics",
-        "ultralytics.utils",
-        "ultralytics.utils.patches",
-        "models",
-        "models.experimental",
-        "models.yolo",
-        "utils",
-        "utils.dataloaders",
-        "utils.general",
-        "utils.torch_utils",
-        "utils.segment",
-        "utils.segment.general",
-    ]
-    stubs = {}
-    for mod in heavy_mods:
-        stubs[mod] = MagicMock()
-    stubs["torch.utils.mobile_optimizer"].optimize_for_mobile = MagicMock()
+    with patch.object(export.platform, "system", return_value="Linux"), patch.object(export.subprocess, "run") as run:
+        run.return_value.returncode = 0 if compiler_present else 1
+        run.return_value.stdout = b"2.1.0"
+        output, _ = export.export_edgetpu(Path("model.pt"))
 
-    with patch.dict("sys.modules", stubs):
-        # Remove cached module if already imported
-        sys.modules.pop("export", None)
-        import export as export_module
-
-    shell_true_calls = []
-
-    def mock_run(*args, **kwargs):
-        if kwargs.get("shell") is True:
-            shell_true_calls.append((args, kwargs))
-        result = MagicMock()
-        result.returncode = 0
-        result.stdout = b"2.1.0"
-        return result
-
-    with patch.object(export_module, "subprocess") as mock_subprocess, patch.object(
-        export_module, "platform"
-    ) as mock_platform:
-        mock_platform.system.return_value = "Linux"
-        mock_subprocess.DEVNULL = subprocess.DEVNULL
-        mock_subprocess.PIPE = subprocess.PIPE
-
-        def track_run(*args, **kwargs):
-            if kwargs.get("shell") is True:
-                shell_true_calls.append((args, kwargs))
-            result = MagicMock()
-            result.returncode = 0
-            result.stdout = b"2.1.0"
-            return result
-
-        mock_subprocess.run.side_effect = track_run
-        try:
-            export_module.export_edgetpu(Path("/tmp/fake_model.pt"))
-        except Exception:
-            pass  # Only care that shell=True was never used
-
-    assert not shell_true_calls, f"export_edgetpu() called subprocess.run with shell=True: {shell_true_calls}"
+    assert output == "model-int8_edgetpu.tflite"
+    command = run.call_args.args[0]
+    assert command[0] == "edgetpu_compiler" and command[-1] == "model-int8.tflite"
+    assert any("apt-get" in call.args[0] for call in run.call_args_list) == (not compiler_present)
+    assert all(not call.kwargs.get("shell") for call in run.call_args_list)
