@@ -465,7 +465,7 @@ def log_tensorboard_graph(tb, model, imgsz=(640, 640)):
         im = torch.zeros((1, 3, *imgsz)).to(p.device).type_as(p)  # input image (WARNING: must be zeros, not empty)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # suppress jit trace warning
-            tb.add_graph(torch.jit.trace(de_parallel(model), im, strict=False), [])
+            tb.add_graph(torch.jit._trace.trace(de_parallel(model), im, strict=False), [])
     except Exception as e:
         LOGGER.warning(f"TensorBoard graph visualization failure {e}", exc_info=LOGGER.isEnabledFor(logging.DEBUG))
 

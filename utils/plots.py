@@ -149,20 +149,20 @@ def plot_val_study(file="", dir="", x=None):
         )
 
     ax2.plot(
-        1e3 / np.array([209, 140, 97, 58, 35, 18]),
+        [0.846, 1.063, 1.554, 3.153, 5.724, 13.877],
         [34.6, 40.5, 43.0, 47.5, 49.7, 51.5],
         "k.-",
         linewidth=2,
         markersize=8,
         alpha=0.25,
-        label="EfficientDet",
+        label="EfficientDet (RTX PRO 6000, PyTorch FP16, batch 8)",
     )
 
     ax2.grid(alpha=0.2)
     ax2.set_yticks(np.arange(20, 60, 5))
-    ax2.set_xlim(0, 57)
-    ax2.set_ylim(25, 55)
-    ax2.set_xlabel("GPU Speed (ms/img)")
+    ax2.set_xlim(left=0)
+    ax2.set_ylim(20, 56)
+    ax2.set_xlabel("Inference latency (ms/image)")
     ax2.set_ylabel("COCO AP val")
     ax2.legend(loc="lower right")
     f = save_dir / "study.png"
