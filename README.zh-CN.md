@@ -208,18 +208,18 @@ python train.py --data coco.yaml --epochs 300 --weights '' --cfg yolov5x.yaml --
 
 YOLOv5 的设计旨在简单易用。我们优先考虑实际性能和可访问性。
 
-<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-detection.png" alt="YOLOv5 P6 在不同输入尺寸下的精度与延迟"></p>
+<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/69033d9265362dbabbde9734c43ac29a2f2aae51/yolov5/performance-detection.png" alt="YOLOv5 P6 在不同输入尺寸下的精度与延迟"></p>
 <details>
   <summary>YOLOv5-P5 640 图表</summary>
 
-<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-detection-p5.png" alt="YOLOv5 P5 640 性能图表"></p>
+<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/69033d9265362dbabbde9734c43ac29a2f2aae51/yolov5/performance-detection-p5.png" alt="YOLOv5 P5 640 性能图表"></p>
 </details>
 <details>
   <summary>图表说明</summary>
 
 - **COCO AP val** 表示在 [交并比 (IoU)](https://www.ultralytics.com/glossary/intersection-over-union-iou) 阈值从 0.5 到 0.95 范围内的[平均精度均值 (mAP)](https://www.ultralytics.com/glossary/mean-average-precision-map)，在包含 5000 张图像的 [COCO val2017 数据集](https://docs.ultralytics.com/datasets/detect/coco)上，使用 256–1536 像素的输入尺寸测量。每条 YOLOv5 曲线从 384 像素开始，到 AP 峰值为止。
 - **GPU 延迟**为在 NVIDIA RTX PRO 6000 上使用 PyTorch 2.16 FP16 测得的每张图像平均推理时间。YOLOv5 的批量大小为 32。
-- **EfficientDet D0–D5** 沿用 [Google 的 AP 数据](https://github.com/google/automl/tree/master/efficientdet) 和 [PyTorch 权重](https://github.com/rwightman/efficientdet-pytorch)，按各自的输入尺寸（512–1280 像素）测量延迟，批量大小为 8。
+- **EfficientDet**（P6 图中为 D0–D4，P5 图中为 D0–D1）沿用 [Google 的 AP 数据](https://github.com/google/automl/tree/master/efficientdet) 和 [PyTorch 权重](https://github.com/rwightman/efficientdet-pytorch)，按各自的输入尺寸（512–1024 像素）测量延迟，批量大小为 8。
 - **复现 P6 测试**请运行 `python val.py --task study --data coco.yaml --iou 0.7 --batch-size 32 --weights yolov5n6.pt yolov5s6.pt yolov5m6.pt yolov5l6.pt yolov5x6.pt`
 
 </details>
@@ -262,7 +262,7 @@ YOLOv5 [v7.0 版本](https://github.com/ultralytics/yolov5/releases/v7.0) 引入
 
 <div align="center">
 <a align="center" href="https://www.ultralytics.com/yolo" target="_blank">
-<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-segmentation.png" alt="YOLOv5 掩码精度与 GPU 延迟"></a>
+<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/69033d9265362dbabbde9734c43ac29a2f2aae51/yolov5/performance-segmentation.png" alt="YOLOv5 掩码精度与 GPU 延迟"></a>
 </div>
 
 图中延迟包含掩码处理和适用的 NMS。**640 min** 和 **640 max** 分别表示将短边或长边缩放至 640 像素，短边缩放受模型长边上限限制。
