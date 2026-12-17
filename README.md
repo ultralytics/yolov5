@@ -208,11 +208,25 @@ See [all integrations](https://docs.ultralytics.com/integrations) for dataset la
 
 YOLOv5 is designed for simplicity and ease of use. We prioritize real-world performance and accessibility.
 
-<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/7ffbbad57e178b0682e5d58ba3a19e235c99c2a4/yolov5/performance-detection.png" alt="YOLOv5 P5 and P6 accuracy vs GPU latency"></p>
+<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-detection.png" alt="YOLOv5 P6 accuracy and latency across input sizes"></p>
+<details>
+  <summary>YOLOv5-P5 640 Figure</summary>
+
+<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-detection-p5.png" alt="YOLOv5 P5 640 Performance Chart"></p>
+</details>
+<details>
+  <summary>Figure Notes</summary>
+
+- **COCO AP val** denotes the [mean Average Precision (mAP)](https://www.ultralytics.com/glossary/mean-average-precision-map) at [Intersection over Union (IoU)](https://www.ultralytics.com/glossary/intersection-over-union-iou) thresholds from 0.5 to 0.95, measured on the 5,000-image [COCO val2017 dataset](https://docs.ultralytics.com/datasets/detect/coco) at 256–1536 px. Each YOLOv5 curve runs from 384 px to peak AP.
+- **GPU latency** is the mean inference time per image on an NVIDIA RTX PRO 6000 using PyTorch 2.16 FP16. YOLOv5 uses a batch size of 32.
+- **EfficientDet D0–D5** retain the original [Google COCO AP values](https://github.com/google/automl/tree/master/efficientdet). We timed the [PyTorch checkpoints](https://github.com/rwightman/efficientdet-pytorch) at their native sizes (512–1280 px) with a batch size of 8.
+- **Reproduce the P6 study** with `python val.py --task study --data coco.yaml --iou 0.7 --batch-size 32 --weights yolov5n6.pt yolov5s6.pt yolov5m6.pt yolov5l6.pt yolov5x6.pt`
+
+</details>
 
 ### Pretrained Checkpoints
 
-The table reports COCO results for YOLOv5. The chart uses the native input sizes for EfficientDet D0–D4 (512–1024 px).
+This table shows the performance metrics for various YOLOv5 models trained on the COCO dataset.
 
 | Model                                                                                                                                                                   | Size<br><sup>(pixels) | mAP<sup>val</sup><sub>50-95</sub> | mAP<sup>val</sup><sub>50</sub> | CPU latency<br><sup>b1 (ms)</sup> | GPU latency<br><sup>b1 (ms)</sup> | GPU latency<br><sup>b32 (ms)</sup> | Params<br><sup>(M) | FLOPs<br><sup>@640 (B) |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------- | ------------------------------ | --------------------------------- | --------------------------------- | ---------------------------------- | ------------------ | ---------------------- |
@@ -248,8 +262,10 @@ The YOLOv5 [release v7.0](https://github.com/ultralytics/yolov5/releases/v7.0) i
 
 <div align="center">
 <a align="center" href="https://www.ultralytics.com/yolo" target="_blank">
-<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/7ffbbad57e178b0682e5d58ba3a19e235c99c2a4/yolov5/performance-segmentation.png" alt="YOLOv5 mask accuracy vs GPU latency"></a>
+<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/cdd08e6a6d4c4c3159050b295c3676797820c67b/yolov5/performance-segmentation.png" alt="YOLOv5 mask accuracy vs GPU latency"></a>
 </div>
+
+Chart timings include mask processing and NMS where used. **640 min** targets a 640 px short side within the model’s size limit. **640 max** sets the long side to 640 px.
 
 YOLOv5 segmentation models were trained on the [COCO dataset](https://docs.ultralytics.com/datasets/segment/coco) for 300 epochs at an image size of 640 pixels using A100 GPUs.
 
@@ -263,7 +279,7 @@ YOLOv5 segmentation models were trained on the [COCO dataset](https://docs.ultra
 
 - All checkpoints were trained for 300 epochs using the SGD optimizer with `lr0=0.01` and `weight_decay=5e-5` at an image size of 640 pixels, using default settings.<br>Training runs are logged at [https://wandb.ai/glenn-jocher/YOLOv5_v70_official](https://wandb.ai/glenn-jocher/YOLOv5_v70_official).
 - **Accuracy** values represent single-model, single-scale performance on the COCO dataset.<br>Reproduce using: `python segment/val.py --data coco.yaml --weights yolov5s-seg.pt`
-- **Latency** is the mean inference time per image after warmup on 8 AMD EPYC 9655 cores (ONNX Runtime 1.32 FP32) and an NVIDIA RTX PRO 6000 (TensorRT 11.5 FP16). We used batch size 1. Timings exclude preprocessing and external NMS.
+- **Table latency** is the mean inference time per image after warmup on 8 AMD EPYC 9655 cores (ONNX Runtime 1.32 FP32) and an NVIDIA RTX PRO 6000 (TensorRT 11.5 FP16). We used batch size 1. Timings exclude preprocessing and external NMS.
 
 </details>
 
