@@ -108,7 +108,7 @@ jobs:
               model = torch.hub.load('.', 'custom', path=path, source='local')
               print(model('data/images/bus.jpg'))
               model(im)  # warmup, build grids for trace
-              torch.jit.trace(model, [im])
+              torch.jit._trace.trace(model, [im])
           EOF
       - name: Test segmentation
         shell: bash # for Windows compatibility

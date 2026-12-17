@@ -63,7 +63,7 @@ from ultralytics.utils.ops import (  # noqa: F401
 )
 from ultralytics.utils.patches import imshow as imshow_ultralytics
 from ultralytics.utils.patches import imwrite, torch_load
-from ultralytics.utils.torch_utils import intersect_dicts, one_cycle  # noqa: F401
+from ultralytics.utils.torch_utils import one_cycle  # noqa: F401
 
 from utils import TryExcept, emojis
 from utils.downloads import gsutil_getsize
@@ -147,6 +147,11 @@ def init_seeds(seed=0, deterministic=False):
         torch.backends.cudnn.deterministic = True
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
         os.environ["PYTHONHASHSEED"] = str(seed)
+
+
+def intersect_dicts(da, db, exclude=()):
+    """Return checkpoint tensors with matching keys and exact shapes, skipping keys containing excluded substrings."""
+    return {k: v for k, v in da.items() if k in db and v.shape == db[k].shape and all(x not in k for x in exclude)}
 
 
 def check_online():
