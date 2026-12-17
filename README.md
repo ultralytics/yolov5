@@ -208,7 +208,7 @@ See [all integrations](https://docs.ultralytics.com/integrations) for dataset la
 
 YOLOv5 is designed for simplicity and ease of use. We prioritize real-world performance and accessibility.
 
-<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/2ee370718bdc29744ed6454bdf1c4dac274c07bd/yolov5/performance-detection.png" alt="YOLOv5 P5 and P6 accuracy vs GPU latency"></p>
+<p align="left"><img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/7ffbbad57e178b0682e5d58ba3a19e235c99c2a4/yolov5/performance-detection.png" alt="YOLOv5 P5 and P6 accuracy vs GPU latency"></p>
 
 ### Pretrained Checkpoints
 
@@ -248,7 +248,7 @@ The YOLOv5 [release v7.0](https://github.com/ultralytics/yolov5/releases/v7.0) i
 
 <div align="center">
 <a align="center" href="https://www.ultralytics.com/yolo" target="_blank">
-<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/2ee370718bdc29744ed6454bdf1c4dac274c07bd/yolov5/performance-segmentation.png" alt="YOLOv5 mask accuracy vs GPU latency"></a>
+<img width="800" src="https://raw.githubusercontent.com/ultralytics/assets/7ffbbad57e178b0682e5d58ba3a19e235c99c2a4/yolov5/performance-segmentation.png" alt="YOLOv5 mask accuracy vs GPU latency"></a>
 </div>
 
 YOLOv5 segmentation models were trained on the [COCO dataset](https://docs.ultralytics.com/datasets/segment/coco) for 300 epochs at an image size of 640 pixels using A100 GPUs.
