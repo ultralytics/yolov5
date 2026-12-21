@@ -14,7 +14,7 @@
 # For comprehensive documentation and usage instructions, visit: https://docs.ultralytics.com/yolov5
 
 [build-system]
-requires = ["setuptools>=43.0.0", "wheel"]
+requires = ["setuptools>=83.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 # Project settings -----------------------------------------------------------------------------------------------------
@@ -63,19 +63,19 @@ classifiers = [
 # Required dependencies ------------------------------------------------------------------------------------------------
 dependencies = [
     "matplotlib>=3.3.0",
-    "numpy>=1.23.5",
-    "opencv-python>=4.6.0",
-    "pillow>=10.3.0",
+    "numpy>=2.2.6",
+    "opencv-python>=5.1.0.95",
+    "pillow>=12.3.0",
     "requests>=2.32.2",
     "scipy>=1.4.1",
     "torch>=1.8.0",
     "torchvision>=0.9.0",
     "psutil", # system utilization
-    "ultralytics-thop>=2.2.5", # FLOPs computation https://github.com/ultralytics/thop
-    "pandas>=1.1.4",
+    "ultralytics-thop>=2.2.6", # FLOPs computation https://github.com/ultralytics/thop
+    "pandas>=2.3.3",
     "seaborn>=0.11.0", # plotting
     "packaging", # general utilities
-    "ultralytics>=8.4.244"
+    "ultralytics>=8.4.247"
 ]
 
 # Optional dependencies ------------------------------------------------------------------------------------------------
@@ -89,8 +89,8 @@ dev = [
 export = [
     "onnx>=1.17.0", # ONNX export
     "coremltools>=9.0; platform_system != 'Windows'", # CoreML only supported on macOS and Linux
-    "openvino>=2024.0.0", # OpenVINO export
-    "tensorflow>=2.0.0,<=2.19.0", # TF bug https://github.com/ultralytics/ultralytics/issues/5161
+    "openvino>=2025.4.1", # OpenVINO export
+    "tensorflow<=2.22.0,>=2.22.0", # TF bug https://github.com/ultralytics/ultralytics/issues/5161
     "tensorflowjs>=3.9.0", # TF.js export, automatically installs tensorflow
     "keras>=3.5.0,<=3.12.0", # pin to avoid XNNPACK errors
 ]
@@ -99,11 +99,11 @@ export = [
 logging = [
     "wandb", # https://docs.ultralytics.com/integrations/weights-biases
     "comet_ml", # https://docs.ultralytics.com/integrations/comet
-    "tensorboard>=2.13.0",
+    "tensorboard>=2.22.0",
 ]
 extra = [
     "ipython", # interactive notebook
-    "albumentations>=1.0.3", # training augmentations
+    "albumentations>=2.0.8", # training augmentations
     "pycocotools>=2.0.6", # COCO mAP
 ]
 
