@@ -12,6 +12,8 @@ updates:
     schedule:
       interval: monthly
       time: "04:00"
+    allow:
+      - dependency-name: "ultralytics*" # other minimums stay low to support Python 3.8
     groups:
       pip:
         patterns: ["*"]
