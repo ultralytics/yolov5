@@ -47,7 +47,7 @@ python train.py --imgsz 64 --batch 32 --weights yolov5n.pt --cfg yolov5n.yaml --
 ## Conventions
 
 - Run from a repo clone: `pyproject.toml` pins version `7.0.0` and nothing publishes to PyPI, so don't bump it. The default branch is `master`.
-- Many helpers come from the `ultralytics` pip package (`ultralytics>=8.4.244` in `requirements.txt` and `pyproject.toml`); prefer reusing them over re-adding local copies, and only use APIs that exist at that floor.
+- Many helpers come from the `ultralytics` pip package (`ultralytics>=8.4.247` in `requirements.txt` and `pyproject.toml`); prefer reusing them over re-adding local copies, and only use APIs that exist at that floor.
 
 ## Pitfalls
 
