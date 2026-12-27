@@ -158,7 +158,7 @@ def run(
     ):
         raise FileNotFoundError(f"Source path '{source}' does not exist")
 
-    save_img = not nosave and not source.endswith(".txt")  # save inference images
+    save_img = not nosave  # save inference images
 
     if is_url and is_file:
         source = check_file(source)  # download
