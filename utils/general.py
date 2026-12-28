@@ -93,7 +93,9 @@ def check_requirements(requirements=ROOT / "requirements.txt", exclude=(), insta
     """Check repository requirements with the installed Ultralytics checker."""
     if isinstance(requirements, Path) and sys.version_info < (3, 9):
         exclude = (*exclude, "urllib3")
-    return check_requirements_ultralytics(requirements, exclude=exclude, install=install, cmds=cmds, **kwargs)
+    return check_requirements_ultralytics(
+        requirements, exclude=exclude, install=install and AUTOINSTALL, cmds=cmds, **kwargs
+    )
 
 
 def is_colab():
