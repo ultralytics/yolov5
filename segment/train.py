@@ -409,7 +409,9 @@ def train(hyp, opt, device):
                 # Mosaic plots
                 if plots:
                     if ni < 3:
-                        plot_images_and_masks(imgs, targets, masks, paths, save_dir / f"train_batch{ni}.jpg")
+                        plot_images_and_masks(
+                            imgs, targets, masks, paths, save_dir / f"train_batch{ni}.jpg", overlap=overlap
+                        )
                     if ni == 10:
                         files = sorted(save_dir.glob("train*.jpg"))
                         logger.log_images(files, "Mosaics", epoch)
