@@ -215,13 +215,7 @@ def run(
         # Inference
         with dt[1]:
             if model.xml and im.shape[0] > 1:
-                pred = None
-                for image in ims:
-                    if pred is None:
-                        pred = model(image, augment=augment).unsqueeze(0)
-                    else:
-                        pred = torch.cat((pred, model(image, augment=augment).unsqueeze(0)), dim=0)
-                pred = [pred, None]
+                pred = torch.cat([model(image, augment=augment) for image in ims], dim=0)
             else:
                 pred = model(im, augment=augment)
         # NMS
