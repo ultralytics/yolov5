@@ -89,13 +89,11 @@ os.environ["TORCH_CPP_LOG_LEVEL"] = "ERROR"  # suppress "NNPACK.cpp could not in
 os.environ["KINETO_LOG_LEVEL"] = "5"  # suppress verbose PyTorch profiler output when computing FLOPs
 
 
-def check_requirements(requirements=ROOT / "requirements.txt", exclude=(), install=True, cmds="", **kwargs):
+def check_requirements(requirements=ROOT / "requirements.txt", exclude=(), install=AUTOINSTALL, cmds="", **kwargs):
     """Check repository requirements with the installed Ultralytics checker."""
     if isinstance(requirements, Path) and sys.version_info < (3, 9):
         exclude = (*exclude, "urllib3")
-    return check_requirements_ultralytics(
-        requirements, exclude=exclude, install=install and AUTOINSTALL, cmds=cmds, **kwargs
-    )
+    return check_requirements_ultralytics(requirements, exclude=exclude, install=install, cmds=cmds, **kwargs)
 
 
 def is_colab():
