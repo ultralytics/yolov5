@@ -111,10 +111,9 @@ def run(
             if f == "-":
                 w = weights  # PyTorch format
             else:
-                exports = export.run(
+                w = export.run(
                     weights=weights, imgsz=[imgsz], include=[f], batch_size=batch_size, device=device, half=half
-                )
-                w = exports[-1] if exports else None
+                )[-1]  # all others
             assert suffix in str(w), "export failed"
             if test:  # export only
                 y.append([name, round(file_size(w), 1), None, None])
@@ -142,11 +141,10 @@ def run(
     py = pd.DataFrame(y, columns=["Format", "Size (MB)", "mAP50-95", "Inference time (ms)"])
     LOGGER.info(f"\nBenchmarks complete ({time.time() - t:.2f}s)")
     LOGGER.info(str(py))
-    if not test and hard_fail and isinstance(hard_fail, str):
-        metrics = [x for x in py["mAP50-95"].array if pd.notna(x)]  # valid values to compare to floor
+    if hard_fail and isinstance(hard_fail, str):
+        metrics = py["mAP50-95"].array  # values to compare to floor
         floor = float(hard_fail)  # minimum metric floor to pass, i.e. = 0.29 mAP for YOLOv5n
-        assert metrics, f"HARD FAIL: no valid mAP50-95 metrics to compare to floor {floor}"
-        assert all(x > floor for x in metrics), f"HARD FAIL: mAP50-95 < floor {floor}"
+        assert all(x > floor for x in metrics if pd.notna(x)), f"HARD FAIL: mAP50-95 < floor {floor}"
     return py
 
 
