@@ -327,7 +327,7 @@ def run(
 
     # Compute metrics
     stats = [torch.cat(x, 0).cpu().numpy() for x in zip(*stats)]  # to numpy
-    if len(stats) and stats[0].any():
+    if len(stats) and (stats[0].any() or stats[1].any()):
         results = ap_per_class_box_and_mask(*stats, plot=plots, save_dir=save_dir, names=names)
         metrics.update(results)
     nt = np.bincount(stats[4].astype(int), minlength=nc)  # number of targets per class
