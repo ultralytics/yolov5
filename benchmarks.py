@@ -111,9 +111,10 @@ def run(
             if f == "-":
                 w = weights  # PyTorch format
             else:
-                w = export.run(
+                exports = export.run(
                     weights=weights, imgsz=[imgsz], include=[f], batch_size=batch_size, device=device, half=half
-                )[-1]  # all others
+                )
+                w = exports[-1] if exports else None
             assert suffix in str(w), "export failed"
             if test:  # export only
                 y.append([name, round(file_size(w), 1), None, None])
