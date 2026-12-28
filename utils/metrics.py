@@ -51,13 +51,12 @@ def ap_per_class(tp, conf, pred_cls, target_cls, plot=False, save_dir=".", names
     nc = unique_classes.shape[0]  # number of classes
 
     # Create Precision-Recall curve and compute AP for each class
-    px, py = np.linspace(0, 1, 1000), []  # for plotting
+    px = np.linspace(0, 1, 1000)
     ap, p, r = np.zeros((nc, tp.shape[1])), np.zeros((nc, 1000)), np.zeros((nc, 1000))
+    py = np.zeros_like(p) if plot else None
     for ci, c in enumerate(unique_classes):
         i = pred_cls == c
-        n_l = nt[ci]  # number of labels
-        n_p = i.sum()  # number of predictions
-        if n_p == 0 or n_l == 0:
+        if not i.any():
             continue
 
         # Accumulate FPs and TPs
@@ -65,7 +64,7 @@ def ap_per_class(tp, conf, pred_cls, target_cls, plot=False, save_dir=".", names
         tpc = tp[i].cumsum(0)
 
         # Recall
-        recall = tpc / (n_l + eps)  # recall curve
+        recall = tpc / (nt[ci] + eps)  # recall curve
         r[ci] = np.interp(-px, -conf[i], recall[:, 0], left=0)  # negative x, xp because xp decreases
 
         # Precision
@@ -76,7 +75,7 @@ def ap_per_class(tp, conf, pred_cls, target_cls, plot=False, save_dir=".", names
         for j in range(tp.shape[1]):
             ap[ci, j], mpre, mrec = compute_ap(recall[:, j], precision[:, j])
             if plot and j == 0:
-                py.append(np.interp(px, mrec, mpre))  # precision at mAP50
+                py[ci] = np.interp(px, mrec, mpre)  # precision at mAP50
 
     # Compute F1 (harmonic mean of precision and recall)
     f1 = 2 * p * r / (p + r + eps)
