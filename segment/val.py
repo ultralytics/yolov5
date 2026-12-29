@@ -330,7 +330,7 @@ def run(
     if len(stats) and (stats[0].any() or stats[1].any()):
         results = ap_per_class_box_and_mask(*stats, plot=plots, save_dir=save_dir, names=names)
         metrics.update(results)
-    nt = np.bincount(stats[4].astype(int), minlength=nc)  # number of targets per class
+    nt = np.bincount(stats[4].astype(int) if stats else [], minlength=nc)  # number of targets per class
 
     # Print results
     pf = "%22s" + "%11i" * 2 + "%11.3g" * 8  # print format
