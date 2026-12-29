@@ -606,7 +606,7 @@ class DetectMultiBackend(nn.Module):
 
         # class names
         if "names" not in locals():
-            names = YAML.load(data)["names"] if data else {i: f"class{i}" for i in range(999)}
+            names = YAML.load(data)["names"] if data else {i: f"class{i}" for i in range(1000)}
         if names[0] == "n01440764" and len(names) == 1000:  # ImageNet
             names = YAML.load(ROOT / "data/ImageNet.yaml")["names"]  # human-readable names
 
