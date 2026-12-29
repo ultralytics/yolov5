@@ -246,7 +246,7 @@ def imshow_cls(im, labels=None, pred=None, names=None, nmax=25, verbose=False, f
     return f
 
 
-def plot_evolve(evolve_csv="path/to/evolve.csv"):
+def plot_evolve(evolve_csv="path/to/evolve.csv", fitness=fitness):
     """Plots hyperparameter evolution results from a given CSV, saving the plot and displaying best results.
 
     Example: from utils.plots import *; plot_evolve()
@@ -254,14 +254,15 @@ def plot_evolve(evolve_csv="path/to/evolve.csv"):
     evolve_csv = Path(evolve_csv)
     data = pd.read_csv(evolve_csv)
     keys = [x.strip() for x in data.columns]
+    nr = sum(k.startswith(("metrics/", "val/")) for k in keys)  # number of result columns, hyps follow
     x = data.values
     f = fitness(x)
     j = np.argmax(f)  # max fitness index
     plt.figure(figsize=(10, 12), tight_layout=True)
     matplotlib.rc("font", size=8)
     LOGGER.info(f"Best results from row {j} of {evolve_csv}:")
-    for i, k in enumerate(keys[7:]):
-        v = x[:, 7 + i]
+    for i, k in enumerate(keys[nr:]):
+        v = x[:, nr + i]
         mu = v[j]  # best single result
         plt.subplot(6, 5, i + 1)
         plt.scatter(v, f, c=hist2d(v, f, 20), cmap="viridis", alpha=0.8, edgecolors="none")
