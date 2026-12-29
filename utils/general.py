@@ -684,8 +684,9 @@ def save_one_txt(predn, save_conf, shape, file):
             f.write(("%g " * len(line)).rstrip() % line + "\n")
 
 
-def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve: ")):  # noqa: B008
+def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve: "), fitness=fitness):  # noqa: B008
     """Logs evolution results and saves to CSV and YAML in `save_dir`, optionally syncs with `bucket`."""
+    nr = len(results)  # number of result columns, hyps follow
     evolve_csv = save_dir / "evolve.csv"
     evolve_yaml = save_dir / "hyp_evolve.yaml"
     keys = tuple(keys) + tuple(hyp.keys())  # [results + hyps]
@@ -709,19 +710,19 @@ def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve
     # Save yaml
     data = pd.read_csv(evolve_csv, skipinitialspace=True)
     data = data.rename(columns=lambda x: x.strip())  # strip keys
-    i = np.argmax(fitness(data.values[:, :4]))
+    i = np.argmax(fitness(data.values))
     generations = len(data)
     YAML.save(
         evolve_yaml,
-        data.loc[i][7:].to_dict(),
+        data.loc[i][nr:].to_dict(),
         header="# YOLOv5 Hyperparameter Evolution Results\n"
         + f"# Best generation: {i}\n"
         + f"# Last generation: {generations - 1}\n"
         + "# "
-        + ", ".join(f"{x.strip():>20s}" for x in keys[:7])
+        + ", ".join(f"{x.strip():>20s}" for x in keys[:nr])
         + "\n"
         + "# "
-        + ", ".join(f"{x:>20.5g}" for x in data.values[i, :7])
+        + ", ".join(f"{x:>20.5g}" for x in data.values[i, :nr])
         + "\n\n",
     )
 

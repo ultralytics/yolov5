@@ -715,10 +715,10 @@ def main(opt):
             # Train mutation
             results = train(hyp.copy(), opt, device)
             # Write mutation results
-            print_mutation(KEYS[4:16], results, hyp.copy(), save_dir, opt.bucket)
+            print_mutation(KEYS[4:16], results, hyp.copy(), save_dir, opt.bucket, fitness=fitness)
 
         # Plot results
-        plot_evolve(evolve_csv)
+        plot_evolve(evolve_csv, fitness=fitness)
         LOGGER.info(
             f"Hyperparameter evolution finished {opt.evolve} generations\n"
             f"Results saved to {colorstr('bold', save_dir)}\n"
