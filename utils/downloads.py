@@ -22,15 +22,6 @@ def is_url(url, check=True):
         return False
 
 
-def gsutil_getsize(url=""):
-    """Returns the size in bytes of a file at a Google Cloud Storage URL using `gsutil du`.
-
-    Returns 0 if the command fails or output is empty.
-    """
-    output = subprocess.check_output(["gsutil", "du", url], encoding="utf-8")
-    return int(output.split()[0]) if output else 0
-
-
 def curl_download(url, filename, *, silent: bool = False) -> bool:
     """Download a file from a url to a filename using curl."""
     silent_option = "sS" if silent else ""  # silent

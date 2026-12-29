@@ -66,7 +66,6 @@ from ultralytics.utils.patches import imwrite, torch_load
 from ultralytics.utils.torch_utils import one_cycle  # noqa: F401  # re-export for training
 
 from utils import TryExcept, emojis
-from utils.downloads import gsutil_getsize
 from utils.metrics import box_iou, fitness
 
 FILE = Path(__file__).resolve()
@@ -684,8 +683,8 @@ def save_one_txt(predn, save_conf, shape, file):
             f.write(("%g " * len(line)).rstrip() % line + "\n")
 
 
-def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve: "), fitness=fitness):  # noqa: B008
-    """Logs evolution results and saves to CSV and YAML in `save_dir`, optionally syncs with `bucket`."""
+def print_mutation(keys, results, hyp, save_dir, prefix=colorstr("evolve: "), fitness=fitness):  # noqa: B008
+    """Logs evolution results and saves to CSV and YAML in `save_dir`."""
     nr = len(results)  # number of result columns, hyps follow
     evolve_csv = save_dir / "evolve.csv"
     evolve_yaml = save_dir / "hyp_evolve.yaml"
@@ -693,14 +692,6 @@ def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve
     keys = tuple(x.strip() for x in keys)
     vals = results + tuple(hyp.values())
     n = len(keys)
-
-    # Download (optional)
-    if bucket:
-        url = f"gs://{bucket}/evolve.csv"
-        if gsutil_getsize(url) > (evolve_csv.stat().st_size if evolve_csv.exists() else 0):
-            subprocess.run(
-                ["gsutil", "cp", f"{url}", f"{save_dir}"], check=False
-            )  # download evolve.csv if larger than local
 
     # Log to evolve.csv
     s = "" if evolve_csv.exists() else (("%20s," * n % keys).rstrip(",") + "\n")  # add header
@@ -737,9 +728,6 @@ def print_mutation(keys, results, hyp, save_dir, bucket, prefix=colorstr("evolve
         + ", ".join(f"{x:20.5g}" for x in vals)
         + "\n\n"
     )
-
-    if bucket:
-        subprocess.run(["gsutil", "cp", f"{evolve_csv}", f"{evolve_yaml}", f"gs://{bucket}"], check=False)  # upload
 
 
 def increment_path(path, exist_ok=False, sep="", mkdir=False):
