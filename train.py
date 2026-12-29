@@ -18,7 +18,6 @@ import argparse
 import math
 import os
 import random
-import subprocess
 import sys
 import time
 from copy import deepcopy
@@ -600,7 +599,6 @@ def parse_opt(known=False):
         "--evolve_population", type=str, default=ROOT / "data/hyps", help="location for loading population"
     )
     parser.add_argument("--resume_evolve", type=str, default=None, help="resume evolve from last generation")
-    parser.add_argument("--bucket", type=str, default="", help="gsutil bucket")
     parser.add_argument("--cache", type=str, nargs="?", const="ram", help="image --cache ram/disk")
     parser.add_argument("--image-weights", action="store_true", help="use weighted image selection for training")
     parser.add_argument("--device", default="", help="cuda device, i.e. 0 or 0,1,2,3 or cpu")
@@ -764,17 +762,6 @@ def main(opt, callbacks=None):
         opt.noval, opt.nosave, save_dir = True, True, Path(opt.save_dir)  # only val/save final epoch
         # ei = [isinstance(x, (int, float)) for x in hyp.values()]  # evolvable indices
         evolve_yaml, evolve_csv = save_dir / "hyp_evolve.yaml", save_dir / "evolve.csv"
-        if opt.bucket:
-            # download evolve.csv if exists
-            subprocess.run(
-                [
-                    "gsutil",
-                    "cp",
-                    f"gs://{opt.bucket}/evolve.csv",
-                    str(evolve_csv),
-                ],
-                check=False,
-            )
 
         # Delete the items in meta dictionary whose first value is False
         del_ = [item for item, value_ in meta.items() if value_[0] is False]
@@ -848,7 +835,7 @@ def main(opt, callbacks=None):
                     "val/obj_loss",
                     "val/cls_loss",
                 )
-                print_mutation(keys, results, hyp.copy(), save_dir, opt.bucket)
+                print_mutation(keys, results, hyp.copy(), save_dir)
                 fitness_scores.append(results[2])
 
             # Select the fittest individuals for reproduction using adaptive tournament selection
@@ -962,7 +949,6 @@ def run(**kwargs):
         evolve_population (str, optional): Directory for loading population during evolution. Defaults to ROOT / 'data/
             hyps'.
         resume_evolve (str, optional): Resume hyperparameter evolution from the last generation. Defaults to None.
-        bucket (str, optional): gsutil bucket for saving checkpoints. Defaults to an empty string.
         cache (str, optional): Cache image data in 'ram' or 'disk'. Defaults to None.
         image_weights (bool, optional): Use weighted image selection for training. Defaults to False.
         device (str, optional): CUDA device identifier, e.g., '0', '0,1,2,3', or 'cpu'. Defaults to an empty string.

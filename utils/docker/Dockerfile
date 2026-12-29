@@ -25,7 +25,7 @@ COPY . /usr/src/app
 
 # Install pip packages
 COPY requirements.txt .
-RUN uv pip install --system --no-cache -r requirements.txt albumentations comet_ml gsutil notebook \
+RUN uv pip install --system --no-cache -r requirements.txt albumentations comet_ml notebook \
     coremltools onnx onnxslim onnxruntime 'openvino>=2024.0.0'
 
 # Set environment variables
