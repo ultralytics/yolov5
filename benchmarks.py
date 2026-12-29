@@ -141,10 +141,9 @@ def run(
     py = pd.DataFrame(y, columns=["Format", "Size (MB)", "mAP50-95", "Inference time (ms)"])
     LOGGER.info(f"\nBenchmarks complete ({time.time() - t:.2f}s)")
     LOGGER.info(str(py))
-    if hard_fail and isinstance(hard_fail, str):
-        metrics = py["mAP50-95"].array  # values to compare to floor
+    if isinstance(hard_fail, str) and not test:
         floor = float(hard_fail)  # minimum metric floor to pass, i.e. = 0.29 mAP for YOLOv5n
-        assert all(x > floor for x in metrics if pd.notna(x)), f"HARD FAIL: mAP50-95 < floor {floor}"
+        assert py["mAP50-95"].min() > floor, f"HARD FAIL: mAP50-95 < floor {floor}"  # min() is NaN if none measured
     return py
 
 
