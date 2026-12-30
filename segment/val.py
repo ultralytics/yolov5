@@ -315,7 +315,9 @@ def run(
         if plots and batch_i < 3:
             if len(plot_masks):
                 plot_masks = torch.cat(plot_masks, dim=0)
-            plot_images_and_masks(im, targets, masks, paths, save_dir / f"val_batch{batch_i}_labels.jpg", names)
+            plot_images_and_masks(
+                im, targets, masks, paths, save_dir / f"val_batch{batch_i}_labels.jpg", names, overlap=overlap
+            )
             plot_images_and_masks(
                 im,
                 output_to_target(preds, max_det=15),

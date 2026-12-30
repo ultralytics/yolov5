@@ -46,11 +46,10 @@ from ultralytics.utils.ops import masks2segments
 from ultralytics.utils.plotting import Annotator, colors, save_one_box
 
 from models.common import DetectMultiBackend
-from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
+from utils.dataloaders import LoadImages, LoadScreenshots, LoadStreams, check_source
 from utils.general import (
     LOGGER,
     Profile,
-    check_file,
     check_img_size,
     check_imshow,
     check_requirements,
@@ -98,14 +97,8 @@ def run(
     retina_masks=False,
 ):
     """Run YOLOv5 segmentation inference on diverse sources including images, videos, directories, and streams."""
-    source = str(source)
+    source, webcam, screenshot = check_source(source)
     save_img = not nosave  # save inference images
-    is_file = Path(source).suffix[1:] in (IMG_FORMATS + VID_FORMATS)
-    is_url = source.lower().startswith(("rtsp://", "rtmp://", "http://", "https://"))
-    webcam = source.isnumeric() or source.endswith(".streams") or (is_url and not is_file)
-    screenshot = source.lower().startswith("screen")
-    if is_url and is_file:
-        source = check_file(source)  # download
 
     # Directories
     save_dir = increment_path(Path(project) / name, exist_ok=exist_ok)  # increment run

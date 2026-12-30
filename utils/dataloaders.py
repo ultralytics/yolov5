@@ -37,6 +37,7 @@ from utils.general import (
     LOGGER,
     NUM_THREADS,
     TQDM,
+    check_file,
     check_requirements,
     clean_str,
     cv2,
@@ -203,6 +204,17 @@ class _RepeatSampler:
         """Returns an infinite iterator over the dataset by repeatedly yielding from the given sampler."""
         while True:
             yield from iter(self.sampler)
+
+
+def check_source(source):
+    """Resolve media downloads and identify live streams and screenshots for inference."""
+    source = str(source)
+    is_url = source.lower().startswith(("rtsp://", "rtmp://", "http://", "https://"))
+    suffix = Path(source).suffix[1:]
+    is_file = (suffix.lower() if source.startswith(("http://", "https://")) else suffix) in (IMG_FORMATS + VID_FORMATS)
+    webcam = source.isnumeric() or source.endswith(".streams") or (is_url and not is_file)
+    screenshot = source.lower().startswith("screen")
+    return check_file(source) if is_url and is_file else source, webcam, screenshot
 
 
 class LoadScreenshots:

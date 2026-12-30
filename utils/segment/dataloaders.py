@@ -40,6 +40,8 @@ def create_dataloader(
     seed=0,
 ):
     """Creates a dataloader for training, validating, or testing YOLO models with various dataset options."""
+    if quad:
+        raise ValueError("Quad batching is not supported for segmentation masks. Run without --quad.")
     if rect and shuffle:
         LOGGER.warning("--rect is incompatible with DataLoader shuffle, setting shuffle=False")
         shuffle = False
@@ -75,9 +77,8 @@ def create_dataloader(
         shuffle=shuffle and sampler is None,
         num_workers=nw,
         sampler=sampler,
-        drop_last=quad,
         pin_memory=PIN_MEMORY,
-        collate_fn=LoadImagesAndLabelsAndMasks.collate_fn4 if quad else LoadImagesAndLabelsAndMasks.collate_fn,
+        collate_fn=LoadImagesAndLabelsAndMasks.collate_fn,
         worker_init_fn=seed_worker,
         generator=generator,
     ), dataset

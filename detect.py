@@ -47,11 +47,10 @@ ROOT = Path(os.path.relpath(ROOT, Path.cwd()))  # relative
 from ultralytics.utils.plotting import Annotator, colors, save_one_box
 
 from models.common import DetectMultiBackend
-from utils.dataloaders import IMG_FORMATS, VID_FORMATS, LoadImages, LoadScreenshots, LoadStreams
+from utils.dataloaders import LoadImages, LoadScreenshots, LoadStreams, check_source
 from utils.general import (
     LOGGER,
     Profile,
-    check_file,
     check_img_size,
     check_imshow,
     check_requirements,
@@ -147,21 +146,13 @@ def run(
         run(source='data/videos/example.mp4', weights='yolov5s.pt', conf_thres=0.4, device='0')
         ```
     """
-    source = str(source)
-    is_file = Path(source).suffix[1:] in (IMG_FORMATS + VID_FORMATS)
-    is_url = source.lower().startswith(("rtsp://", "rtmp://", "http://", "https://"))
-    webcam = source.isnumeric() or source.endswith(".streams") or (is_url and not is_file)
-    screenshot = source.lower().startswith("screen")
-
-    if not (webcam or screenshot or is_url) and not (
+    source, webcam, screenshot = check_source(source)
+    if not (webcam or screenshot) and not (
         Path(source).exists() or (has_magic(source) and glob(source, recursive=True))
     ):
         raise FileNotFoundError(f"Source path '{source}' does not exist")
 
     save_img = not nosave  # save inference images
-
-    if is_url and is_file:
-        source = check_file(source)  # download
 
     # Directories
     save_dir = increment_path(Path(project) / name, exist_ok=exist_ok)  # increment run
@@ -208,19 +199,11 @@ def run(
             im /= 255  # 0 - 255 to 0.0 - 1.0
             if len(im.shape) == 3:
                 im = im[None]  # expand for batch dim
-            if model.xml and im.shape[0] > 1:
-                ims = torch.chunk(im, im.shape[0], 0)
 
         # Inference
         with dt[1]:
             if model.xml and im.shape[0] > 1:
-                pred = None
-                for image in ims:
-                    if pred is None:
-                        pred = model(image, augment=augment).unsqueeze(0)
-                    else:
-                        pred = torch.cat((pred, model(image, augment=augment).unsqueeze(0)), dim=0)
-                pred = [pred, None]
+                pred = torch.cat([model(image, augment=augment) for image in im.split(1)], dim=0)
             else:
                 pred = model(im, augment=augment)
         # NMS

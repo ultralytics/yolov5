@@ -18,8 +18,8 @@ from ..plots import Annotator, colors
 
 
 @threaded
-def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg", names=None):
-    """Plots a grid of images, their labels, and masks with optional resizing and annotations, saving to fname."""
+def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg", names=None, overlap=False):
+    """Plot an image grid with one mask per object or, for overlap mode, one instance ID map per image."""
     if isinstance(images, torch.Tensor):
         images = images.cpu().float().numpy()
     if isinstance(targets, torch.Tensor):
@@ -86,12 +86,8 @@ def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg"
 
             # Plot masks
             if len(masks):
-                if masks.max() > 1.0:  # mean that masks are overlap
-                    image_masks = masks[[i]]  # (1, 640, 640)
-                    nl = len(ti)
-                    index = np.arange(nl).reshape(nl, 1, 1) + 1
-                    image_masks = np.repeat(image_masks, nl, axis=0)
-                    image_masks = np.where(image_masks == index, 1.0, 0.0)
+                if overlap:
+                    image_masks = masks[i] == np.arange(1, len(ti) + 1)[:, None, None]
                 else:
                     image_masks = masks[idx]
 
