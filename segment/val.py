@@ -325,7 +325,6 @@ def run(
                 paths,
                 save_dir / f"val_batch{batch_i}_pred.jpg",
                 names,
-                overlap=False,
             )  # pred
 
     # Compute metrics

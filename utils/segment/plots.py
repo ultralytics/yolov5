@@ -18,8 +18,8 @@ from ..plots import Annotator, colors
 
 
 @threaded
-def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg", names=None, overlap=None):
-    """Plot a grid with per-image ID masks (True), per-object masks (False), or legacy inference (None)."""
+def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg", names=None, overlap=False):
+    """Plot an image grid with one mask per object or, for overlap mode, one instance ID map per image."""
     if isinstance(images, torch.Tensor):
         images = images.cpu().float().numpy()
     if isinstance(targets, torch.Tensor):
@@ -86,8 +86,6 @@ def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg"
 
             # Plot masks
             if len(masks):
-                if overlap is None:
-                    overlap = masks.max() > 1.0
                 if overlap:
                     image_masks = masks[i] == np.arange(1, len(ti) + 1)[:, None, None]
                 else:
