@@ -844,9 +844,9 @@ class AutoShape(nn.Module):
                         im = Image.fromarray((np.asarray(im) >> 8).astype(np.uint8))
                     im = np.asarray(im if im.mode in {"RGB", "L"} else im.convert("RGB"))  # palette, LA, CMYK, etc.
                 files.append(Path(f).with_suffix(".jpg").name)
-                if im.shape[0] < 5:  # image in CHW
+                if im.ndim == 3 and im.shape[0] < 5:  # image in CHW
                     im = im.transpose((1, 2, 0))  # reverse dataloader .transpose(2, 0, 1)
-                im = im[..., :3] if im.ndim == 3 else cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)  # enforce 3ch input
+                im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR) if im.ndim == 2 or im.shape[2] == 1 else im[..., :3]
                 s = im.shape[:2]  # HWC
                 shape0.append(s)  # image shape
                 g = max(size) / max(s)  # gain
