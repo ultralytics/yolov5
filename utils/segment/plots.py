@@ -89,11 +89,7 @@ def plot_images_and_masks(images, targets, masks, paths=None, fname="images.jpg"
                 if overlap is None:
                     overlap = masks.max() > 1.0
                 if overlap:
-                    image_masks = masks[[i]]  # (1, 640, 640)
-                    nl = len(ti)
-                    index = np.arange(nl).reshape(nl, 1, 1) + 1
-                    image_masks = np.repeat(image_masks, nl, axis=0)
-                    image_masks = np.where(image_masks == index, 1.0, 0.0)
+                    image_masks = masks[i] == np.arange(1, len(ti) + 1)[:, None, None]
                 else:
                     image_masks = masks[idx]
 
