@@ -110,7 +110,7 @@ extra = [
 [project.urls]
 "Bug Reports" = "https://github.com/ultralytics/yolov5/issues"
 "Funding" = "https://ultralytics.com"
-"Source" = "https://github.com/ultralytics/yolov5/"
+"Source" = "https://github.com/ultralytics/yolov5"
 
 # Tools settings -------------------------------------------------------------------------------------------------------
 [tool.pytest.ini_options]
