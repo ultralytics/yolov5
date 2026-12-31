@@ -408,6 +408,7 @@ class DetectMultiBackend(nn.Module):
         fp16 &= pt or jit or onnx or engine or triton  # FP16
         nhwc = coreml or saved_model or pb or tflite or edgetpu  # BHWC formats (vs torch BCWH)
         stride = 32  # default stride
+        names = None
         cuda = torch.cuda.is_available() and device.type != "cpu"  # use CUDA
         if not (pt or triton):
             w = attempt_download(w)  # download if not local
@@ -605,7 +606,8 @@ class DetectMultiBackend(nn.Module):
             raise NotImplementedError(f"ERROR: {w} is not a supported format")
 
         # class names
-        if "names" not in locals():
+        self.raw_names = names  # Match classification folders before generating display names
+        if names is None:
             names = YAML.load(data)["names"] if data else {i: f"class{i}" for i in range(1000)}
         if names[0] == "n01440764" and len(names) == 1000:  # ImageNet
             names = YAML.load(ROOT / "data/ImageNet.yaml")["names"]  # human-readable names

@@ -972,13 +972,23 @@ class ClassificationDataset(torchvision.datasets.ImageFolder):
         augment (bool): Apply Albumentations augmentations if installed.
         imgsz (int): Image size for transforms.
         cache (bool | str): Cache images in RAM if True or 'ram', on disk if 'disk', or not at all if False.
+        names (list | tuple | dict, optional): Model class names for validation and test splits.
     """
 
-    def __init__(self, root, augment, imgsz, cache=False):
+    def __init__(self, root, augment, imgsz, cache=False, names=None):
         """Initializes YOLOv5 Classification Dataset with optional caching, augmentations, and transforms for image
         classification.
         """
         super().__init__(root=root)
+        if names and (not isinstance(names, dict) or names.keys() == set(range(len(names)))):
+            classes = [names[i] for i in range(len(names))]
+            # ImageFolder numbers each split separately. Keep the model IDs when a split omits classes.
+            index = {name: i for i, name in enumerate(classes)}
+            if self.classes != classes and len(index) == len(classes) and index.keys() >= self.class_to_idx.keys():
+                ids = [index[name] for name in self.classes]
+                self.imgs = self.samples = [(path, ids[i]) for path, i in self.samples]
+                self.targets = [ids[i] for i in self.targets]
+                self.classes, self.class_to_idx = classes, index
         self.torch_transforms = classify_transforms(imgsz)
         self.album_transforms = classify_albumentations(augment, imgsz) if augment else None
         self.cache_ram = cache is True or cache == "ram"
@@ -1004,11 +1014,11 @@ class ClassificationDataset(torchvision.datasets.ImageFolder):
 
 
 def create_classification_dataloader(
-    path, imgsz=224, batch_size=16, augment=True, cache=False, rank=-1, workers=8, shuffle=True
+    path, imgsz=224, batch_size=16, augment=True, cache=False, rank=-1, workers=8, shuffle=True, names=None
 ):
     """Creates a DataLoader for image classification, supporting caching, augmentation, and distributed training."""
     with torch_distributed_zero_first(rank):  # init dataset *.cache only once if DDP
-        dataset = ClassificationDataset(root=path, imgsz=imgsz, augment=augment, cache=cache)
+        dataset = ClassificationDataset(root=path, imgsz=imgsz, augment=augment, cache=cache, names=names)
     batch_size = min(batch_size, len(dataset))
     nd = torch.cuda.device_count()
     nw = min([os.cpu_count() // max(nd, 1), batch_size if batch_size > 1 else 0, workers])
