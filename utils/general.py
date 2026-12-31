@@ -284,7 +284,7 @@ def check_file(file, suffix=""):
     file = str(file)  # convert to str()
     if os.path.isfile(file) or not file:  # exists
         return file
-    elif file.startswith(("http:/", "https:/")):  # download
+    elif file.lower().startswith(("http:/", "https:/")):  # download
         url = file  # warning: Pathlib turns :// -> :/
         file = url2file(file)  # '%2F' to '/', split https://url.com/file.txt?auth
         if os.path.isfile(file):
