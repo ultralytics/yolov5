@@ -77,7 +77,7 @@ def attempt_download(file, repo="ultralytics/yolov5", release="v7.0"):
     if not file.exists():
         # URL specified
         name = Path(urllib.parse.unquote(str(file))).name  # decode '%2F' to '/' etc.
-        if str(file).startswith(("http:/", "https:/")):  # download
+        if str(file).lower().startswith(("http:/", "https:/")):  # download
             url = str(file).replace(":/", "://")  # Pathlib turns :// -> :/
             file = url2file(url)  # parse authentication https://url.com/file.txt?auth...
             if Path(file).is_file():

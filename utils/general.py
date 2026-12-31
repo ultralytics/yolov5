@@ -284,7 +284,7 @@ def check_file(file, suffix=""):
     file = str(file)  # convert to str()
     if os.path.isfile(file) or not file:  # exists
         return file
-    elif file.startswith(("http:/", "https:/")):  # download
+    elif file.lower().startswith(("http:/", "https:/")):  # download
         url = file  # warning: Pathlib turns :// -> :/
         file = url2file(file)  # '%2F' to '/', split https://url.com/file.txt?auth
         if os.path.isfile(file):
@@ -353,7 +353,7 @@ def check_dataset(data, autodownload=True):
             if not s or not autodownload:
                 raise RuntimeError("Dataset not found ❌")
             t = time.time()
-            if s.startswith("http") and s.endswith(".zip"):  # URL
+            if s.lower().startswith(("http://", "https://")) and s.lower().endswith(".zip"):  # URL
                 download(s, dir=DATASETS_DIR, curl=True)
                 r = None  # success
             elif s.startswith("bash "):  # bash script

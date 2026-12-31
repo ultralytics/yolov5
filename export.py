@@ -1379,7 +1379,7 @@ def run(
     flags = [x in include for x in fmts]
     assert sum(flags) == len(include), f"ERROR: Invalid --include {include}, valid --include arguments are {fmts}"
     jit, onnx, xml, engine, coreml, saved_model, pb, tflite, edgetpu, tfjs, paddle = flags  # export booleans
-    file = Path(url2file(weights) if str(weights).startswith(("http:/", "https:/")) else weights)  # PyTorch weights
+    file = Path(url2file(weights) if str(weights).lower().startswith(("http:/", "https:/")) else weights)
 
     # Load PyTorch model
     device = select_device(device)
