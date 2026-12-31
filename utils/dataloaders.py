@@ -6,6 +6,7 @@ import glob
 import math
 import os
 import random
+import re
 import time
 from itertools import repeat
 from multiprocessing.pool import Pool, ThreadPool
@@ -209,11 +210,14 @@ class _RepeatSampler:
 def check_source(source):
     """Resolve media downloads and identify live streams and screenshots for inference."""
     source = str(source)
-    is_url = source.lower().startswith(("rtsp://", "rtmp://", "http://", "https://"))
+    source_lower = source.lower()
+    is_url = source_lower.startswith(("rtsp://", "rtmp://", "http://", "https://"))
     suffix = Path(source).suffix[1:]
     is_file = (suffix.lower() if source.startswith(("http://", "https://")) else suffix) in (IMG_FORMATS + VID_FORMATS)
     webcam = source.isnumeric() or source.endswith(".streams") or (is_url and not is_file)
-    screenshot = source.lower().startswith("screen")
+    screenshot = source_lower == "screen" or (
+        re.fullmatch(r"screen\s[\s\d_+-]*", source_lower) is not None and not os.path.exists(source)
+    )
     return check_file(source) if is_url and is_file else source, webcam, screenshot
 
 
