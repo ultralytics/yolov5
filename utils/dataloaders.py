@@ -415,8 +415,8 @@ class LoadStreams:
                 from ultralytics.data.loaders import get_best_youtube_url
 
                 s = get_best_youtube_url(s)  # YouTube URL
-            elif "://" in s:  # OpenCV/FFmpeg requires lowercase URL schemes
-                s = f"{u.scheme}://{s.split('://', 1)[1]}"
+            elif u.scheme and s.lower().startswith(f"{u.scheme}://"):  # OpenCV/FFmpeg requires lowercase URL schemes
+                s = f"{u.scheme}{s[len(u.scheme) :]}"
             s = eval(s) if s.isnumeric() else s  # i.e. s = '0' local webcam
             if s == 0:
                 assert not is_colab(), "--source 0 webcam unsupported on Colab. Rerun command in a local environment."
