@@ -98,7 +98,7 @@ def run(
         data = Path(data)
         test_dir = data / "test" if (data / "test").exists() else data / "val"  # data/test or data/val
         dataloader = create_classification_dataloader(
-            path=test_dir, imgsz=imgsz, batch_size=batch_size, augment=False, rank=-1, workers=workers
+            path=test_dir, imgsz=imgsz, batch_size=batch_size, augment=False, workers=workers, names=model.raw_names
         )
 
     model.eval()

@@ -136,6 +136,7 @@ def train(opt, device):
             cache=opt.cache,
             rank=-1,
             workers=nw,
+            names=trainloader.dataset.classes,
         )
 
     # Model
