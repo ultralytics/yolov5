@@ -45,6 +45,7 @@ from utils.general import (
     is_colab,
     is_kaggle,
     segments2boxes,
+    url2file,
     xyn2xy,
     xywhn2xyxy,
     xyxy2xywhn,
@@ -213,7 +214,7 @@ def check_source(source):
     source_lower = source.lower()
     is_http = source_lower.startswith(("http://", "https://"))
     is_url = is_http or source_lower.startswith(("rtsp://", "rtmp://"))
-    is_file = is_http and Path(source).suffix[1:].lower() in (IMG_FORMATS + VID_FORMATS)
+    is_file = is_http and Path(url2file(source)).suffix[1:].lower() in (IMG_FORMATS + VID_FORMATS)
     webcam = source.isnumeric() or source.endswith(".streams") or (is_url and not is_file)
     screenshot = source_lower == "screen" or (
         re.fullmatch(r"screen\s[\s\d_+-]*", source_lower) is not None and not os.path.exists(source)
@@ -408,11 +409,14 @@ class LoadStreams:
         for i, s in enumerate(sources):  # index, source
             # Start thread to read frames from video stream
             st = f"{i + 1}/{n}: {s}... "
-            if urlparse(s).hostname in ("www.youtube.com", "youtube.com", "youtu.be"):  # if source is YouTube video
+            u = urlparse(s)
+            if u.hostname in ("www.youtube.com", "youtube.com", "youtu.be"):  # if source is YouTube video
                 # YouTube format i.e. 'https://www.youtube.com/watch?v=LNwODJXcvt4' or 'https://youtu.be/LNwODJXcvt4'
                 from ultralytics.data.loaders import get_best_youtube_url
 
                 s = get_best_youtube_url(s)  # YouTube URL
+            elif "://" in s:  # OpenCV/FFmpeg requires lowercase URL schemes
+                s = f"{u.scheme}://{s.split('://', 1)[1]}"
             s = eval(s) if s.isnumeric() else s  # i.e. s = '0' local webcam
             if s == 0:
                 assert not is_colab(), "--source 0 webcam unsupported on Colab. Rerun command in a local environment."

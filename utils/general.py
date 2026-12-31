@@ -353,7 +353,7 @@ def check_dataset(data, autodownload=True):
             if not s or not autodownload:
                 raise RuntimeError("Dataset not found ❌")
             t = time.time()
-            if s.startswith("http") and s.endswith(".zip"):  # URL
+            if s.lower().startswith(("http://", "https://")) and s.lower().endswith(".zip"):  # URL
                 download(s, dir=DATASETS_DIR, curl=True)
                 r = None  # success
             elif s.startswith("bash "):  # bash script

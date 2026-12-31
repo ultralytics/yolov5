@@ -839,7 +839,8 @@ class AutoShape(nn.Module):
             for i, im in enumerate(ims):
                 f = f"image{i}"  # filename
                 if isinstance(im, (str, Path)):  # filename or uri
-                    im, f = Image.open(_request_ssrf_url(str(im)).raw if str(im).startswith("http") else im), im
+                    s, f = str(im), im
+                    im = Image.open(_request_ssrf_url(s).raw if s.lower().startswith(("http://", "https://")) else im)
                 if isinstance(im, Image.Image):  # PIL Image
                     im, f = exif_transpose(im), getattr(im, "filename", f) or f
                     if im.mode.startswith("I;16"):  # convert() clips 16-bit values at 255, scale them like cv2 does
