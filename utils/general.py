@@ -731,14 +731,18 @@ def print_mutation(keys, results, hyp, save_dir, prefix=colorstr("evolve: "), fi
 
 
 def prediction_paths(save_dir, p, mode, frame, stems):
-    """Keep image and label names paired across same-stem images in one prediction run."""
+    """Keep output and label names paired across same-stem images, videos or streams in one prediction run."""
     stem = p.stem
-    if mode == "image" and stems is not None:
-        key = stem.casefold()
-        while stem.casefold() in stems:
+    if stems and p in stems:  # later frame of a video or stream
+        stem = stems[p]
+    elif stems is not None:
+        key = mode, stem.casefold()
+        while (mode, stem.casefold()) in stems:
             stems[key] += 1
             stem = f"{p.stem}-{stems[key]}"
-        stems[stem.casefold()] = 1
+        stems[mode, stem.casefold()] = 1
+        if mode != "image":
+            stems[p] = stem
     label = str(save_dir / "labels" / stem)
     return str(save_dir / f"{stem}{p.suffix}"), label if mode == "image" else f"{label}_{frame}"
 
