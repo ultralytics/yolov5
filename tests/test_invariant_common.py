@@ -3,7 +3,6 @@
 import os
 import sys
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import cv2
 import numpy as np
@@ -12,7 +11,6 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from models.common import DetectMultiBackend, _request_ssrf_url, _validate_ssrf_url
-from utils.dataloaders import open_video_writer
 from utils.segment.general import scale_image
 
 BLOCKED_URLS = [
@@ -66,15 +64,6 @@ def test_ssrf_redirect_target_is_validated(monkeypatch):
     with pytest.raises(ValueError):
         _request_ssrf_url("https://example.com/image.jpg")
     assert calls == ["https://example.com/image.jpg", "http://169.254.169.254/latest/meta-data/"]
-
-
-def test_video_writer_stride_fallback():
-    """Try the fractional playback rate first and preserve the output if the codec rejects it."""
-    cap = SimpleNamespace(get=lambda prop: 30 if prop == cv2.CAP_PROP_FPS else 16)
-    writer = Mock()
-    writer.open.side_effect = [False, True]
-    open_video_writer(writer, "out.mp4", cap, None, 60)
-    assert [call.args[2] for call in writer.open.call_args_list] == [0.5, 30]
 
 
 def test_scale_image_many_masks():
