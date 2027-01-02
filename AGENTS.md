@@ -36,7 +36,7 @@ Work on a feature branch in a new git worktree (`git fetch origin master && git 
 
 ```bash
 uv pip install -r requirements.txt pytest flask
-YOLOv5_AUTOINSTALL=false python -m pytest tests -m "not network" # bare `pytest` cannot import `utils`
+YOLOv5_AUTOINSTALL=false python -m pytest tests -m "not network"                                      # bare `pytest` cannot import `utils`
 python train.py --imgsz 64 --batch 32 --weights yolov5n.pt --cfg yolov5n.yaml --epochs 1 --device cpu # CI smoke train
 ```
 
