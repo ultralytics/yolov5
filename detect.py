@@ -222,7 +222,7 @@ def run(
                 p, im0, frame = path, im0s.copy(), getattr(dataset, "frame", 0)
 
             p = Path(p)  # to Path
-            save_path, txt_path = prediction_paths(save_dir, p, dataset.mode, frame, stems, exist_ok)
+            save_path, txt_path = prediction_paths(save_dir, p, dataset.mode, frame, stems)
             s += "{:g}x{:g} ".format(*im.shape[2:])  # print string
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
             imc = im0.copy() if save_crop else im0  # for save_crop
