@@ -222,6 +222,30 @@ def check_source(source):
     return check_file(source) if is_file else source, webcam, screenshot
 
 
+def open_video_writer(writer, path, cap, im, vid_stride):
+    """Open an MP4 at the sampled frame rate for video files or 30 FPS for streams and screenshots."""
+    path = str(Path(path).with_suffix(".mp4"))
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    if cap:
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        if not 0 < fps < math.inf:
+            LOGGER.warning(f"{path}: invalid source FPS {fps}, saving at 1 FPS")
+            fps, vid_stride = 1, 1
+    else:
+        fps, vid_stride = 30, 1
+        size = im.shape[1], im.shape[0]
+
+    if writer is None:
+        writer = cv2.VideoWriter()
+    if not writer.open(path, fourcc, fps / vid_stride, size):  # open releases the previous video
+        if vid_stride > 1 and writer.open(path, fourcc, fps, size):
+            LOGGER.warning(f"{path}: cannot encode {fps / vid_stride:g} FPS, saving at {fps:g} FPS instead")
+        else:
+            LOGGER.warning(f"{path}: failed to open video writer")
+    return writer
+
+
 class LoadScreenshots:
     """Loads and processes screenshots for YOLOv5 detection from specified screen regions using mss."""
 
