@@ -730,6 +730,19 @@ def print_mutation(keys, results, hyp, save_dir, prefix=colorstr("evolve: "), fi
     )
 
 
+def prediction_paths(save_dir, p, mode, frame, stems):
+    """Keep image and label names paired across same-stem images in one prediction run."""
+    stem = p.stem
+    if mode == "image" and stems is not None:
+        key = stem.casefold()
+        while stem.casefold() in stems:
+            stems[key] += 1
+            stem = f"{p.stem}-{stems[key]}"
+        stems[stem.casefold()] = 1
+    label = str(save_dir / "labels" / stem)
+    return str(save_dir / f"{stem}{p.suffix}"), label if mode == "image" else f"{label}_{frame}"
+
+
 def increment_path(path, exist_ok=False, sep="", mkdir=False):
     """Increment a path using the YOLOv5 default separator (runs/exp2)."""
     return increment_path_ultralytics(path, exist_ok=exist_ok, sep=sep, mkdir=mkdir)
