@@ -10,7 +10,7 @@ import platform
 import socket
 import warnings
 import zipfile
-from collections import OrderedDict, defaultdict, namedtuple
+from collections import OrderedDict, namedtuple
 from copy import copy
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -907,7 +907,7 @@ class Detections:
     def _run(self, pprint=False, show=False, save=False, crop=False, render=False, labels=True, save_dir=Path("")):
         """Executes model predictions, displaying and/or saving outputs with optional crops and labels."""
         s, crops = "", []
-        stems = defaultdict(dict) if save else None  # Group custom filenames by directory and extension.
+        stems = {} if save else None
         for i, (im, pred) in enumerate(zip(self.ims, self.pred)):
             s += f"\nimage {i + 1}/{len(self.pred)}: {im.shape[0]}x{im.shape[1]} "  # string
             if pred.shape[0]:
@@ -946,7 +946,7 @@ class Detections:
                     im.show(self.files[i])
             if save:
                 f = save_dir / self.files[i]
-                path, _ = prediction_paths(f.parent, f, "image", 0, stems[f.parent, f.suffix.casefold()])
+                path, _ = prediction_paths(f.parent, f, "image", 0, stems)
                 im.save(path)
                 if i == self.n - 1:
                     LOGGER.info(f"Saved {self.n} image{'s' * (self.n > 1)} to {colorstr('bold', save_dir)}")
@@ -971,7 +971,7 @@ class Detections:
     def save(self, labels=True, save_dir="runs/detect/exp", exist_ok=False):
         """Saves detection results with optional labels to a specified directory.
 
-        If names collide within a batch, later images get suffixes (-2, -3, ...) without changing self.files.
+        Repeated stems get suffixes (-2, -3, ...) across folders and extensions within a batch. self.files is unchanged.
         With exist_ok=True, matching files in the directory can be overwritten, including numbered outputs.
 
         Usage: save(labels=True, save_dir='runs/detect/exp', exist_ok=False)
