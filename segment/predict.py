@@ -57,6 +57,7 @@ from utils.general import (
     cv2,
     increment_path,
     non_max_suppression,
+    prediction_paths,
     print_args,
     scale_boxes,
     scale_segments,
@@ -124,6 +125,7 @@ def run(
 
     # Run inference
     model.warmup(imgsz=(1 if pt or model.triton else bs, 3, *imgsz))  # warmup
+    stems = {} if save_img or save_txt else None
     seen, windows, dt = 0, [], (Profile(device=device), Profile(device=device), Profile(device=device))
     for path, im, im0s, vid_cap, s in dataset:
         with dt[0]:
@@ -151,8 +153,7 @@ def run(
                 p, im0, frame = path, im0s.copy(), getattr(dataset, "frame", 0)
 
             p = Path(p)  # to Path
-            save_path = str(save_dir / p.name)  # im.jpg
-            txt_path = str(save_dir / "labels" / p.stem) + ("" if dataset.mode == "image" else f"_{frame}")  # im.txt
+            save_path, txt_path = prediction_paths(save_dir, p, dataset.mode, frame, stems, exist_ok)
             s += "{:g}x{:g} ".format(*im.shape[2:])  # print string
             imc = im0.copy() if save_crop else im0  # for save_crop
             annotator = Annotator(im0, line_width=line_thickness, example=str(names))

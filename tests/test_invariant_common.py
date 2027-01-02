@@ -77,6 +77,21 @@ def test_scale_image_many_masks():
     np.testing.assert_allclose(resized, expected)
 
 
+def test_prediction_paths(tmp_path):
+    """Avoid image and label collisions without changing video paths or their string comparison."""
+    from utils.general import prediction_paths
+
+    (tmp_path / "labels").mkdir()
+    (tmp_path / "img-2.jpg").touch()
+    (tmp_path / "labels/img-3.txt").touch()
+    stems = {}
+    for folder, expected in (("a", "img"), ("b", "img-4"), ("c", "img-5")):
+        paths = prediction_paths(tmp_path, tmp_path / folder / "img.jpg", "image", 0, stems, True)
+        assert paths == (str(tmp_path / f"{expected}.jpg"), str(tmp_path / "labels" / expected))
+    video = tmp_path / "img.mp4"
+    assert prediction_paths(tmp_path, video, "video", 1, stems, True) == (str(video), str(tmp_path / "labels/img_1"))
+
+
 def test_tensorrt_deserialize_failure_reports_environment(monkeypatch, tmp_path):
     """TensorRT engine incompatibility must fail with an actionable runtime error."""
     engine = tmp_path / "model.engine"
