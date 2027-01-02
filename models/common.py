@@ -10,7 +10,7 @@ import platform
 import socket
 import warnings
 import zipfile
-from collections import OrderedDict, namedtuple
+from collections import OrderedDict, defaultdict, namedtuple
 from copy import copy
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -55,6 +55,7 @@ from utils.general import (
     is_jupyter,
     make_divisible,
     non_max_suppression,
+    prediction_paths,
     scale_boxes,
     xywh2xyxy,
     xyxy2xywh,
@@ -906,6 +907,7 @@ class Detections:
     def _run(self, pprint=False, show=False, save=False, crop=False, render=False, labels=True, save_dir=Path("")):
         """Executes model predictions, displaying and/or saving outputs with optional crops and labels."""
         s, crops = "", []
+        stems = defaultdict(dict) if save else None  # Group custom filenames by directory and extension.
         for i, (im, pred) in enumerate(zip(self.ims, self.pred)):
             s += f"\nimage {i + 1}/{len(self.pred)}: {im.shape[0]}x{im.shape[1]} "  # string
             if pred.shape[0]:
@@ -943,8 +945,9 @@ class Detections:
                 else:
                     im.show(self.files[i])
             if save:
-                f = self.files[i]
-                im.save(save_dir / f)  # save
+                f = save_dir / self.files[i]
+                path, _ = prediction_paths(f.parent, f, "image", 0, stems[f.parent, f.suffix.casefold()])
+                im.save(path)
                 if i == self.n - 1:
                     LOGGER.info(f"Saved {self.n} image{'s' * (self.n > 1)} to {colorstr('bold', save_dir)}")
             if render:
@@ -968,13 +971,16 @@ class Detections:
     def save(self, labels=True, save_dir="runs/detect/exp", exist_ok=False):
         """Saves detection results with optional labels to a specified directory.
 
+        If names collide within a batch, later images get suffixes (-2, -3, ...) without changing self.files.
+        With exist_ok=True, matching files in the directory can be overwritten, including numbered outputs.
+
         Usage: save(labels=True, save_dir='runs/detect/exp', exist_ok=False)
         """
         save_dir = increment_path(save_dir, exist_ok, mkdir=True)  # increment save_dir
         self._run(save=True, labels=labels, save_dir=save_dir)  # save results
 
     def crop(self, save=True, save_dir="runs/detect/exp", exist_ok=False):
-        """Crops detection results, optionally saves them to a directory.
+        """Crops detections and optionally saves crops and full images. Full images use the naming rules of save().
 
         Args: save (bool), save_dir (str), exist_ok (bool).
         """
